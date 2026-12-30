@@ -39,7 +39,9 @@ def find_routes(
     client: httpx.Client, origin: LatLon, destination: LatLon, departure: datetime, load_lb: float
 ) -> RouteSet:
     """Routes for a trip, from memory when the same trip was planned a short time ago."""
-    key = f"{origin}{destination}{departure:%Y%m%d%H%M}{load_lb}".replace(" ", "")
+    # The clock time is not enough: one hour happens twice when the clocks go back.
+    minute = int(departure.timestamp() // 60)
+    key = f"{origin}{destination}@{minute}@{load_lb}".replace(" ", "")
     saved = caches["routes"].get(key)
     if saved is None:
         saved = _find_routes(client, origin, destination, departure, load_lb)

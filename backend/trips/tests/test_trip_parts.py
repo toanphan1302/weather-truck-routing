@@ -1,8 +1,11 @@
+from datetime import UTC, datetime
 from itertools import pairwise
+from zoneinfo import ZoneInfo
 
 import pytest
 
-from trips.alternatives import route_names
+from trips import alternatives
+from trips.alternatives import RouteSet, route_names
 from trips.cities import all_cities
 from trips.geo import distance_mi, interpolate, simplify
 from trips.planner import CORRIDOR_MI, MAX_CORRIDOR_CELLS, checkpoint_miles, corridor_cells
@@ -125,3 +128,18 @@ def test_every_city_on_the_list_is_accepted_as_a_us_place():
 def test_a_route_without_a_road_is_refused(points, progress):
     with pytest.raises(ValueError, match="a route needs"):
         build_route(points, progress, "Test")
+
+
+def test_the_repeated_hour_in_autumn_is_two_different_searches(monkeypatch):
+    searches = []
+
+    def search(client, origin, destination, departure, load_lb):
+        searches.append(departure.astimezone(UTC).hour)
+        return RouteSet([])
+
+    monkeypatch.setattr(alternatives, "_find_routes", search)
+    zone = ZoneInfo("America/New_York")
+    first = datetime(2027, 11, 7, 1, 30, tzinfo=zone)
+    for departure in (first, first, first.replace(fold=1)):
+        alternatives.find_routes(None, (40.0, -75.0), (41.0, -80.0), departure, 0)
+    assert searches == [5, 6]

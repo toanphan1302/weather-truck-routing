@@ -247,6 +247,8 @@ def test_a_place_no_truck_can_reach(ask, world):
         ({"destination": "39.74,-104.98"}, "destination"),
         ({"departure": "2020-01-01T08:00"}, "departure"),
         ({"departure": "2099-01-01T08:00"}, "departure"),
+        ({"departure": "9999-12-31T23:59"}, "departure"),
+        ({"departure": "0001-01-01T00:00"}, "departure"),
         ({"departure": "soon"}, "departure"),
         ({"load_lb": "-1"}, "load_lb"),
         ({"load_lb": "nan"}, "load_lb"),

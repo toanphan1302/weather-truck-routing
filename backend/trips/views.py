@@ -182,12 +182,13 @@ def _departure(text: str, zone: ZoneInfo) -> datetime:
         return soon.replace(minute=0, second=0, microsecond=0).astimezone(zone)
     try:
         local = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
-    except ValueError:
+        # In autumn one hour happens twice. Both readings are in UTC, because Python ignores the
+        # repeated hour when it compares times in the same zone.
+        first, second = (local.replace(fold=fold).astimezone(UTC) for fold in (0, 1))
+    except (ValueError, OverflowError):  # the last hours of the year 9999 do not fit in UTC
         raise InputError("departure", "Enter a departure date and time.") from None
     now = datetime.now(UTC)
-    # In autumn one hour happens twice. The first one counts, unless it has passed.
-    # In UTC, because Python ignores the repeated hour when it compares times in the same zone.
-    first, second = (local.replace(fold=fold).astimezone(UTC) for fold in (0, 1))
+    # The first reading counts, unless it has passed.
     departure = first if first >= now else max(first, second)
     # The form can stay open for a while, so a time that has only just passed means "now".
     if departure < now - timedelta(hours=1):
