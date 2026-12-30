@@ -26,6 +26,11 @@ def test_the_first_rule_that_differs_is_the_reason():
     time = told(("A", 8, (L, 500)), ("B", 10, (L, 500)))
     assert time["reason"].endswith("this one is faster.")
     assert time["tradeoff"] is None
+    same = told(("A", 8, (L, 500)), ("B", 8, (L, 500)))
+    assert same["reason"] == (
+        "The weather risk and the driving time are the same as on the next best route."
+    )
+    assert same["tradeoff"] is None
 
 
 def test_a_blocked_route_with_fewer_severe_miles_is_not_hidden():
@@ -59,7 +64,13 @@ def test_no_recommendation_names_its_cause():
     assert part["headline"] == "No recommendation"
     assert part["reason"].startswith("More than 10% of each route has no forecast")
     mixed = told(("A", 8, (None, 100), (L, 400)), ("B", 9, (X, 9), (L, 400)))
-    assert mixed["reason"].startswith("One route has a No Travel stretch. More than 10% of each")
+    assert mixed["reason"].startswith(
+        "One route has a No Travel stretch. More than 10% of the other route has no forecast"
+    )
+    more = told(("A", 8, (None, 100)), ("B", 9, (X, 9)), ("C", 9, (None, 90), (L, 10)))
+    assert "More than 10% of each of the other routes has no forecast" in more["reason"]
+    single = told(("A", 8, (None, 100), (L, 400)))
+    assert single["reason"].startswith("More than 10% of the only route has no forecast")
     assert (part["status"], mixed["status"]) == ("unsure", "unsure")
 
 

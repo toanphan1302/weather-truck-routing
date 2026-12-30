@@ -181,14 +181,18 @@ def _departure(text: str, zone: ZoneInfo) -> datetime:
         soon = datetime.now(UTC) + timedelta(hours=1)
         return soon.replace(minute=0, second=0, microsecond=0).astimezone(zone)
     try:
-        departure = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
+        local = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
     except ValueError:
         raise InputError("departure", "Enter a departure date and time.") from None
     now = datetime.now(UTC)
+    # In autumn one hour happens twice. The first one counts, unless it has passed.
+    # In UTC, because Python ignores the repeated hour when it compares times in the same zone.
+    first, second = (local.replace(fold=fold).astimezone(UTC) for fold in (0, 1))
+    departure = first if first >= now else max(first, second)
     # The form can stay open for a while, so a time that has only just passed means "now".
     if departure < now - timedelta(hours=1):
         clock = f"{now.astimezone(zone):%b %d, %H:%M}"
         raise InputError("departure", f"This time has passed. It is {clock} at the origin.")
     if departure > now + timedelta(days=MAX_DAYS_AHEAD):
         raise InputError("departure", f"Choose a time in the next {MAX_DAYS_AHEAD} days.")
-    return max(departure, now.astimezone(zone))
+    return max(departure, now).astimezone(zone)

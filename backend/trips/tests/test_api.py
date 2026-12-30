@@ -3,10 +3,12 @@
 import json
 from datetime import UTC, datetime
 from itertools import pairwise
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
+from trips import views
 from trips.geo import distance_mi
 from trips.planner import CORRIDOR_MI, HEATMAP_HOURS, MAX_CORRIDOR_CELLS
 
@@ -408,3 +410,27 @@ def test_the_heatmap_accepts_every_place_of_a_trip_at_the_border(ask, client, or
     cells = ";".join(f"{lat},{lon}" for lat, lon in plan["corridor"]["cells"])
     query = {"cells": cells, "departure": plan["departure"], "load_lb": 0}
     assert client.get("/api/heatmap", query).status_code == 200
+
+
+@pytest.mark.parametrize(
+    ("now", "text", "expected"),
+    [
+        # Clocks go back at 06:00 UTC, so 01:00 to 01:59 happens at 05:00 UTC and at 06:00 UTC.
+        ("2027-11-07T04:30", "2027-11-07T01:30", "2027-11-07T05:30"),
+        ("2027-11-07T05:20", "2027-11-07T01:00", "2027-11-07T06:00"),
+        ("2027-11-07T05:20", "2027-11-07T01:40", "2027-11-07T05:40"),
+        ("2027-11-07T06:20", "2027-11-07T01:10", "2027-11-07T06:20"),
+        # Clocks go forward at 07:00 UTC, so 02:30 does not exist and means 03:30.
+        ("2027-03-14T06:50", "2027-03-14T02:30", "2027-03-14T07:30"),
+        ("2027-03-14T07:40", "2027-03-14T02:30", "2027-03-14T07:40"),
+    ],
+)
+def test_departures_around_a_clock_change(monkeypatch, now, text, expected):
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime.fromisoformat(now).replace(tzinfo=UTC).astimezone(tz)
+
+    monkeypatch.setattr(views, "datetime", Clock)
+    departure = views._departure(text, ZoneInfo("America/New_York"))
+    assert departure.astimezone(UTC).strftime("%Y-%m-%dT%H:%M") == expected

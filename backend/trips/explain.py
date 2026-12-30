@@ -32,7 +32,11 @@ def _no_recommendation(ranked: list[RouteScore]) -> dict:
         reason = "There is no forecast for these routes, so their risk is unknown."
     else:
         headline = "No recommendation"
-        which = "each of the other routes" if blocked else "each route"
+        several = len(ranked) - blocked > 1
+        if blocked:
+            which = "each of the other routes" if several else "the other route"
+        else:
+            which = "each route" if several else "the only route"
         reason = (
             f"More than {MAX_UNKNOWN_SHARE:.0%} of {which} has no forecast, "
             "which is too much to compare the risk."
@@ -92,6 +96,10 @@ def _reason(best: RouteScore, ranked: list[RouteScore]) -> str:
         return (
             f"The next best route has the same {known}Severe and High miles, but this one has the "
             f"lower average risk: {ours:.{digits}f}, against {theirs:.{digits}f}."
+        )
+    if best.duration_s == second.duration_s:
+        return (
+            f"The {known}weather risk and the driving time are the same as on the next best route."
         )
     return f"The {known}weather risk is the same as on the next best route, and this one is faster."
 
