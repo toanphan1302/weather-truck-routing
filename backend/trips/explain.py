@@ -1,0 +1,112 @@
+"""Plain-language reasons for the recommendation."""
+
+from .ranking import MAX_UNKNOWN_SHARE, RouteScore
+from .risk import Risk
+
+
+def explain(ranked: list[RouteScore], best: RouteScore | None, names: dict[str, str]) -> dict:
+    """A headline, the rule that decided it, and what the driver gives up."""
+    if best is None:
+        return _no_recommendation(ranked)
+    return {
+        "headline": f"Recommended: {names[best.route_id]}",
+        "reason": _reason(best, ranked[1]) if len(ranked) > 1 else "It is the only route found.",
+        "caution": _caution(best),
+        "tradeoff": _tradeoff(best, ranked),
+    }
+
+
+def _no_recommendation(ranked: list[RouteScore]) -> dict:
+    blocked = sum(score.blocked for score in ranked)
+    if blocked == len(ranked):
+        headline = "Do not travel at this time"
+        reason = (
+            "Every route has a No Travel stretch at the time you would reach it. "
+            "Try a later departure."
+        )
+    elif not any(score.has_forecast for score in ranked):
+        headline = "No recommendation"
+        reason = "There is no forecast for these routes, so their risk is unknown."
+    else:
+        headline = "No recommendation"
+        which = "each of the other routes" if blocked else "each route"
+        reason = (
+            f"More than {MAX_UNKNOWN_SHARE:.0%} of {which} has no forecast, "
+            "which is too much to compare the risk."
+        )
+        if blocked:
+            routes = "One route has" if blocked == 1 else f"{blocked} routes have"
+            reason = f"{routes} a No Travel stretch. {reason}"
+    return {"headline": headline, "reason": reason, "caution": None, "tradeoff": None}
+
+
+def _caution(best: RouteScore) -> str | None:
+    if best.unknown_miles == 0:
+        return None
+    amount = _miles(best.unknown_miles).capitalize()
+    return f"{amount} of this route have no forecast. Check them before you go."
+
+
+def _reason(best: RouteScore, second: RouteScore) -> str:
+    """Name the first rule on which the best route beats the next one.
+
+    It compares with the next route only: a route ranked lower for a No Travel stretch or missing
+    weather can still have the fewest Severe miles of all.
+    """
+    known = "known " if best.unknown_miles or second.unknown_miles else ""
+    if second.blocked:
+        return f"It is the only route without a {known}No Travel stretch."
+    if second.too_unknown:
+        return (
+            "It is the only route with enough forecast to judge. The next one has no forecast "
+            f"for {_miles(second.unknown_miles)}."
+        )
+    for level in (Risk.SEVERE, Risk.HIGH):
+        ours, theirs = round(best.miles[level], 1), round(second.miles[level], 1)
+        if ours != theirs:
+            return (
+                f"It has fewer {known}{level.name.capitalize()} miles than the next best route: "
+                f"{_miles(ours)}, against {_miles(theirs)}."
+            )
+    if round(best.average_risk, 3) != round(second.average_risk, 3):
+        return (
+            f"The next best route has the same {known}Severe and High miles, but this one has the "
+            f"lower average risk: {best.average_risk:.2f}, against {second.average_risk:.2f}."
+        )
+    return f"The {known}weather risk is the same as on the next best route, and this one is faster."
+
+
+def _decided_by_weather(best: RouteScore, ranked: list[RouteScore]) -> bool:
+    # The last part of the key is the driving time.
+    return len(ranked) > 1 and best.sort_key[:-1] != ranked[1].sort_key[:-1]
+
+
+def _tradeoff(best: RouteScore, ranked: list[RouteScore]) -> str | None:
+    fastest = min(ranked, key=lambda score: score.duration_s)
+    if fastest is best:
+        # When travel time decided it, the reason has already said so.
+        return "It is also the fastest route." if _decided_by_weather(best, ranked) else None
+    extra = format_duration(best.duration_s - fastest.duration_s)
+    longer = f"It takes {extra} longer than the fastest route"
+    for level in (Risk.NO_TRAVEL, Risk.SEVERE, Risk.HIGH, Risk.MODERATE):
+        difference = fastest.miles[level] - best.miles[level]
+        # The unknown miles of this route could be at any level, so they are not "avoided".
+        avoided = difference - best.unknown_miles
+        if avoided >= 1:
+            label = level.name.replace("_", " ").title()
+            return f"{longer}, but avoids {_miles(avoided)} of {label} risk."
+        if difference <= -1:
+            break  # it is worse at this level, so a gain at a lower level is no advantage
+    if fastest.too_unknown:
+        return f"{longer}, which has no forecast for {_miles(fastest.unknown_miles)}."
+    return f"{longer}."
+
+
+def _miles(value: float) -> str:
+    return "none" if value == 0 else f"{value:,.0f} miles" if value >= 1 else "under 1 mile"
+
+
+def format_duration(seconds: float) -> str:
+    hours, minutes = divmod(max(1, round(seconds / 60)), 60)
+    parts = [f"{hours} h" if hours else "", f"{minutes} min" if minutes else ""]
+    return " ".join(part for part in parts if part)

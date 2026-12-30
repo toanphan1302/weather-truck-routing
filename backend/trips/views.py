@@ -1,0 +1,155 @@
+"""The two API calls: plan a trip, then load its heatmap.
+
+Both only read data, so they are GET requests. That lets the browser and the hosting CDN keep a
+good answer for a few minutes, which saves calls to the weather and routing services.
+"""
+
+import logging
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from functools import wraps
+from math import isfinite
+from zoneinfo import ZoneInfo
+
+import httpx
+import tzfpy
+from django.http import HttpRequest, JsonResponse, QueryDict
+from django.views.decorators.http import require_GET
+
+from .geo import LatLon, distance_mi
+from .planner import MAX_CORRIDOR_CELLS, TripRequest, heatmap, plan_trip
+from .services.errors import NoRouteError, ServiceError
+
+logger = logging.getLogger(__name__)
+
+# The 48 contiguous states, with a small margin.
+LAT_RANGE = (24.0, 50.0)
+LON_RANGE = (-125.5, -66.0)
+MAX_LOAD_LB = 80_000
+INTERVALS_MI = (10, 25, 50)
+MAX_DAYS_AHEAD = 7
+CACHE_SECONDS = 600
+
+
+class InputError(Exception):
+    def __init__(self, field: str, message: str):
+        super().__init__(message)
+        self.field = field
+
+
+def _error(status: int, code: str, message: str, field: str | None = None) -> JsonResponse:
+    return JsonResponse(
+        {"error": {"code": code, "message": message, "field": field}}, status=status
+    )
+
+
+def api_view(view: Callable[[httpx.Client, QueryDict], tuple[dict, bool]]):
+    """Share one HTTP client and turn known failures into clear answers.
+
+    A view returns its data, and whether that data is complete enough to be cached.
+    """
+
+    @require_GET
+    @wraps(view)
+    def wrapper(request: HttpRequest) -> JsonResponse:
+        try:
+            with httpx.Client() as client:
+                data, complete = view(client, request.GET)
+        except InputError as error:
+            return _error(400, "bad_input", str(error), error.field)
+        except NoRouteError:
+            return _error(
+                422,
+                "no_route",
+                "No truck route connects these two places. Try an address closer to a main road.",
+            )
+        except ServiceError as error:
+            logger.warning("Service failure: %s", error)
+            return _error(
+                503,
+                "service_down",
+                "The routing services are not answering. Your trip is still in the form, "
+                "so you can try again in a minute.",
+            )
+        response = JsonResponse(data)
+        response["Cache-Control"] = (
+            f"public, max-age=60, s-maxage={CACHE_SECONDS}" if complete else "no-store"
+        )
+        return response
+
+    return wrapper
+
+
+@api_view
+def plan(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
+    origin = _point(query.get("origin", ""), "origin")
+    destination = _point(query.get("destination", ""), "destination")
+    if distance_mi(origin, destination) < 1:
+        raise InputError("destination", "Choose a destination at least 1 mile from the origin.")
+    load_lb = _load(query)
+    if query.get("interval_mi") not in map(str, INTERVALS_MI):
+        raise InputError("interval_mi", "Choose checkpoints every 10, 25 or 50 miles.")
+
+    zone = ZoneInfo(tzfpy.get_tz(origin[1], origin[0]) or "America/Chicago")
+    departure = _departure(query.get("departure", ""), zone)
+    trip = TripRequest(origin, destination, departure, load_lb, int(query["interval_mi"]))
+    data, complete = plan_trip(client, trip)
+    return {**data, "time_zone": zone.key}, complete
+
+
+@api_view
+def heatmap_view(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
+    cells = query.get("cells", "").split(";")
+    if len(cells) > MAX_CORRIDOR_CELLS:
+        raise InputError("cells", f"Send up to {MAX_CORRIDOR_CELLS} heatmap places.")
+    departure = _number(query.get("departure"), "departure", "Send a departure time.")
+    now = datetime.now(UTC).timestamp()
+    if not now - 86_400 <= departure <= now + (MAX_DAYS_AHEAD + 1) * 86_400:
+        raise InputError("departure", "The departure time is outside the forecast.")
+    data = heatmap(client, [_point(cell, "cells") for cell in cells], departure, _load(query))
+    return data, data["missing_cells"] == 0
+
+
+def _number(value: object, field: str, message: str) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        number = float("nan")
+    if not isfinite(number):
+        raise InputError(field, message)
+    return number
+
+
+def _load(query: QueryDict) -> float:
+    message = f"Enter a load from 0 to {MAX_LOAD_LB:,} lb."
+    load_lb = _number(query.get("load_lb"), "load_lb", message)
+    if not 0 <= load_lb <= MAX_LOAD_LB:
+        raise InputError("load_lb", message)
+    return load_lb
+
+
+def _point(text: str, field: str) -> LatLon:
+    message = "Choose a place in the 48 contiguous US states."
+    parts = text.split(",")
+    if len(parts) != 2:
+        raise InputError(field, message)
+    lat, lon = (_number(part, field, message) for part in parts)
+    if not (LAT_RANGE[0] <= lat <= LAT_RANGE[1] and LON_RANGE[0] <= lon <= LON_RANGE[1]):
+        raise InputError(field, message)
+    return lat, lon
+
+
+def _departure(text: str, zone: ZoneInfo) -> datetime:
+    """Read a local time at the origin, for example 2027-01-02T08:00."""
+    try:
+        departure = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
+    except ValueError:
+        raise InputError("departure", "Enter a departure date and time.") from None
+    now = datetime.now(UTC)
+    # The form can stay open for a while, so a time that has only just passed means "now".
+    if departure < now - timedelta(hours=1):
+        clock = f"{now.astimezone(zone):%b %d, %H:%M}"
+        raise InputError("departure", f"This time has passed. It is {clock} at the origin.")
+    if departure > now + timedelta(days=MAX_DAYS_AHEAD):
+        raise InputError("departure", f"Choose a time in the next {MAX_DAYS_AHEAD} days.")
+    return max(departure, now.astimezone(zone))

@@ -1,0 +1,78 @@
+"""Route recommendation: the brief's four preferences, applied in strict order."""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+
+from .risk import Risk
+
+# Unknown miles count as no Severe miles, so a route with many of them would win unfairly.
+MAX_UNKNOWN_SHARE = 0.10
+
+
+@dataclass(frozen=True)
+class RouteScore:
+    route_id: str
+    miles: dict[Risk, float]
+    unknown_miles: float
+    duration_s: float
+
+    @property
+    def average_risk(self) -> float:
+        """Mean risk score over the miles that have a forecast."""
+        known = sum(self.miles.values())
+        return sum(level * m for level, m in self.miles.items()) / known if known else 0.0
+
+    @property
+    def has_forecast(self) -> bool:
+        return sum(self.miles.values()) > 0
+
+    @property
+    def blocked(self) -> bool:
+        return self.miles[Risk.NO_TRAVEL] > 0
+
+    @property
+    def too_unknown(self) -> bool:
+        """Too much of the route has no forecast to compare it fairly."""
+        total = sum(self.miles.values()) + self.unknown_miles
+        return self.unknown_miles > MAX_UNKNOWN_SHARE * total
+
+    @property
+    def sort_key(self) -> tuple:
+        # Rounding stops differences nobody can see (0.01 miles) from deciding a route.
+        return (
+            self.blocked,
+            round(self.miles[Risk.NO_TRAVEL], 1),
+            self.too_unknown,
+            round(self.unknown_miles, 1) if self.too_unknown else 0.0,
+            # From here on: the four preferences of the brief, in its order.
+            round(self.miles[Risk.SEVERE], 1),
+            round(self.miles[Risk.HIGH], 1),
+            round(self.average_risk, 3),
+            self.duration_s,
+        )
+
+
+def score_route(
+    route_id: str, segments: Iterable[tuple[Risk | None, float]], duration_s: float
+) -> RouteScore:
+    """Add up the miles at each level. A level of None means the weather is unknown."""
+    miles = {level: 0.0 for level in Risk}
+    unknown = 0.0
+    for level, length in segments:
+        if level is None:
+            unknown += length
+        else:
+            miles[level] += length
+    return RouteScore(route_id, miles, unknown, duration_s)
+
+
+def rank(scores: Iterable[RouteScore]) -> list[RouteScore]:
+    return sorted(scores, key=lambda score: score.sort_key)
+
+
+def recommend(scores: Iterable[RouteScore]) -> RouteScore | None:
+    """The best route, or None when each one is blocked or has too little forecast."""
+    ranked = rank(scores)
+    if not ranked or ranked[0].blocked or ranked[0].too_unknown:
+        return None
+    return ranked[0]

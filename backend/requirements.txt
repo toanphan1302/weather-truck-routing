@@ -1,0 +1,4 @@
+django>=6.0,<6.2
+httpx>=0.28,<1
+tzdata
+tzfpy>=1,<2

@@ -1,0 +1,870 @@
+:root {
+  --ink: #1f2a30;
+  --soft-ink: #55636b;
+  --line: #cfd6d9;
+  --field: #f3f5f6;
+  --sign: #00694e;
+  --problem: #a3231e;
+  font-family: 'Overpass Variable', 'Highway Gothic', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  color: var(--ink);
+  background: #fff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: progress;
+  opacity: 0.65;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid #1769d2;
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Layout */
+
+.app {
+  display: grid;
+  grid-template-columns: 420px minmax(0, 1fr);
+  height: 100dvh;
+}
+
+.panel {
+  overflow-y: auto;
+  padding: 24px;
+  border-right: 1px solid var(--line);
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.map-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: #eef0f1;
+}
+
+/* The longer selectors win over the MapLibre styles, which load later. */
+.map-area .map {
+  position: absolute;
+  inset: 0;
+}
+
+.map-loading {
+  padding: 24px;
+  color: var(--soft-ink);
+}
+
+/* Form */
+
+h1 {
+  margin-bottom: 20px;
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.trip-form {
+  display: grid;
+  gap: 12px;
+}
+
+.field {
+  position: relative;
+  min-width: 0;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+}
+
+.field label,
+.trip-form legend {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.field input {
+  width: 100%;
+  height: 44px;
+  padding: 2px 12px 0;
+  border: 1px solid #8b979d;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.field input::placeholder {
+  color: #66747b;
+}
+
+.field input[aria-invalid='true'] {
+  border: 2px solid var(--problem);
+}
+
+.note {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  color: var(--soft-ink);
+}
+
+.note:empty {
+  display: none;
+}
+
+.note.error {
+  font-weight: 600;
+  color: var(--problem);
+}
+
+.place input {
+  padding-right: 44px;
+  text-overflow: ellipsis;
+}
+
+.place-arrow {
+  position: absolute;
+  top: 28px;
+  right: 1px;
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.place ul {
+  position: absolute;
+  z-index: 5;
+  top: 72px;
+  right: 0;
+  left: 0;
+  overflow-y: auto;
+  max-height: 260px;
+  border: 1px solid #8b979d;
+  border-radius: 4px;
+  background: #fff;
+  box-shadow: 0 6px 18px rgb(31 42 48 / 18%);
+}
+
+.place li {
+  padding: 10px 12px;
+  cursor: pointer;
+}
+
+.place li:hover,
+.place li[aria-selected='true'] {
+  background: #dcebe6;
+}
+
+/* A row of radio buttons drawn as one control */
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.choices label {
+  position: relative;
+  flex: 1;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: block;
+  padding: 9px 8px 6px;
+  border: 1px solid #8b979d;
+  margin-left: -1px;
+  text-align: center;
+  background: #fff;
+}
+
+.choices label:first-of-type span {
+  margin-left: 0;
+  border-radius: 4px 0 0 4px;
+}
+
+.choices label:last-of-type span {
+  border-radius: 0 4px 4px 0;
+}
+
+.choices input:checked + span {
+  border-color: var(--ink);
+  font-weight: 650;
+  color: #fff;
+  background: var(--ink);
+}
+
+.choices input:focus-visible + span {
+  position: relative;
+  outline: 3px solid #1769d2;
+  outline-offset: 2px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 4px;
+}
+
+.primary {
+  height: 46px;
+  padding: 3px 20px 0;
+  border: 0;
+  border-radius: 4px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--sign);
+}
+
+.primary:hover:enabled {
+  background: #00523d;
+}
+
+.plain {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  font-weight: 650;
+  color: var(--sign);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+}
+
+.notice {
+  margin-top: 16px;
+  padding: 10px 14px;
+  font-size: 0.9375rem;
+  background: var(--field);
+}
+
+.notice.problem {
+  color: var(--problem);
+  background: #fbecea;
+}
+
+.stage .notice {
+  margin: 0;
+}
+
+.small {
+  font-size: 0.8125rem;
+  color: var(--soft-ink);
+}
+
+footer {
+  margin-top: 24px;
+}
+
+/* Results */
+
+.results {
+  margin-top: 24px;
+}
+
+.shown-trip {
+  display: grid;
+  gap: 2px;
+  margin-bottom: 12px;
+}
+
+.shown-trip span {
+  font-size: 0.9375rem;
+  color: var(--soft-ink);
+}
+
+/* These answer an earlier trip than the one that was asked for last. */
+.stale .results,
+.stale .stage {
+  opacity: 0.5;
+}
+
+/* A highway guide sign: green, with a white line set in from the edge. */
+.sign {
+  padding: 18px 20px 16px;
+  border-radius: 10px;
+  outline: 2px solid #fff;
+  outline-offset: -6px;
+  color: #fff;
+  background: var(--sign);
+}
+
+.sign.stop {
+  background: var(--no_travel);
+}
+
+.sign.unsure {
+  background: #4a555c;
+}
+
+.sign h2 {
+  font-size: 1.375rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.sign p {
+  margin-top: 8px;
+}
+
+.route {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.route-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  background: none;
+}
+
+.route-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.route-title strong,
+.route-title span {
+  display: block;
+}
+
+.route-title strong {
+  font-size: 1.0625rem;
+  line-height: 1.25;
+}
+
+.route-head:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.shield,
+.truck {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding-top: 3px;
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  font-size: 0.9375rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--ink);
+  background: #fff;
+}
+
+.selected .shield,
+.truck.selected {
+  color: #fff;
+  background: var(--ink);
+}
+
+.badge {
+  padding: 4px 8px 2px;
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #fff;
+  background: var(--sign);
+}
+
+.level-miles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 8px 0 0 38px;
+  font-size: 0.9375rem;
+}
+
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  margin-right: 6px;
+  border-radius: 2px;
+  vertical-align: -1px;
+}
+
+.low {
+  background-color: var(--low);
+}
+.moderate {
+  background-color: var(--moderate);
+}
+.high {
+  background-color: var(--high);
+}
+.severe {
+  background-color: var(--severe);
+}
+.no_travel {
+  background-color: var(--no_travel);
+}
+.unknown {
+  background: repeating-linear-gradient(135deg, var(--unknown) 0 3px, #fff 3px 5px);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 14px 0 0 38px;
+}
+
+.facts dt {
+  font-size: 0.8125rem;
+  color: var(--soft-ink);
+}
+
+.facts dd {
+  font-weight: 650;
+}
+
+.route h3 {
+  margin: 16px 0 4px 38px;
+  font-size: 0.9375rem;
+}
+
+.checkpoints {
+  max-height: 340px;
+  overflow-y: auto;
+  margin-left: 26px;
+}
+
+.checkpoints button {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 8px 6px 12px;
+  border: 0;
+  font-size: 0.875rem;
+  text-align: left;
+  background: none;
+}
+
+.checkpoints button:hover {
+  background: var(--field);
+}
+
+.checkpoints button:focus-visible {
+  outline-offset: -3px;
+}
+
+.checkpoints .when,
+.checkpoints .level {
+  font-weight: 650;
+  /* The level names are also classes that set a background. */
+  background: none;
+}
+
+.checkpoints .where,
+.checkpoints .weather {
+  grid-column: 2 / -1;
+}
+
+.checkpoints .weather {
+  color: var(--soft-ink);
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+
+/* On the map */
+
+.layers {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  left: 12px;
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(31 42 48 / 28%);
+}
+
+.layers .choices span {
+  padding: 6px 9px 3px;
+}
+
+.legend {
+  margin-top: 10px;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  padding: 1px 0;
+}
+
+.legend .limit {
+  margin-left: auto;
+  padding-left: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.layers .small:empty {
+  display: none;
+}
+
+.truck {
+  border-color: #fff;
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgb(31 42 48 / 60%);
+}
+
+.truck.selected {
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  background: var(--sign);
+}
+
+.destination {
+  width: 22px;
+  height: 22px;
+  border: 6px solid var(--ink);
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 2px #fff;
+}
+
+.map-area .maplibregl-popup-content {
+  padding: 14px 16px 10px;
+  font: 0.875rem/1.4 'Overpass Variable', Arial, sans-serif;
+  color: var(--ink);
+}
+
+.map-area .maplibregl-popup-close-button {
+  width: 28px;
+  height: 28px;
+  font-size: 1.125rem;
+}
+
+.map-area .maplibregl-popup {
+  z-index: 3;
+}
+
+.card strong {
+  display: block;
+  padding-right: 16px;
+  font-size: 1rem;
+}
+
+.card p {
+  margin-top: 3px;
+}
+
+/* Forecast slider and road strips. All of them share one 48-hour axis. */
+
+.time {
+  padding: 12px 44px 10px 60px;
+  border-top: 1px solid var(--line);
+}
+
+.time-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 0 6px -44px;
+}
+
+.time-head strong {
+  margin-right: 12px;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.time-head p span {
+  color: var(--soft-ink);
+}
+
+.play {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 92px;
+  height: 36px;
+  padding: 3px 12px 0;
+  border: 1px solid var(--ink);
+  border-radius: 4px;
+  font-weight: 650;
+  background: #fff;
+}
+
+.play svg {
+  width: 14px;
+  height: 14px;
+  margin-top: -3px;
+}
+
+.time-axis {
+  position: relative;
+}
+
+/* The thumb is 22px wide. The extra 11px at each end puts its middle exactly on the hour. */
+.time-axis input {
+  --thumb: 22px;
+  position: relative;
+  z-index: 2;
+  display: block;
+  width: calc(100% + var(--thumb));
+  height: 28px;
+  margin: 0 calc(var(--thumb) / -2);
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+
+.time-axis input::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.time-axis input::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.time-axis input::-webkit-slider-thumb {
+  width: 22px;
+  height: 22px;
+  margin-top: -9px;
+  appearance: none;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 4px rgb(31 42 48 / 50%);
+}
+
+.time-axis input::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 1px 4px rgb(31 42 48 / 50%);
+}
+
+.playhead {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  bottom: 20px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  pointer-events: none;
+}
+
+.strip {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.strip .shield {
+  position: absolute;
+  top: 2px;
+  left: -44px;
+  width: 22px;
+  height: 22px;
+  font-size: 0.8125rem;
+}
+
+.road {
+  position: relative;
+  display: flex;
+  height: 12px;
+  overflow: hidden;
+  border-radius: 2px;
+}
+
+.strip.selected .road {
+  height: 20px;
+}
+
+/* The dashed line in the middle of the road */
+.strip.selected .road::after {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  content: '';
+  background: repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 22px);
+}
+
+.road i {
+  flex-basis: 0;
+}
+
+.ticks {
+  position: relative;
+  height: 20px;
+  font-size: 0.8125rem;
+  color: var(--soft-ink);
+}
+
+.ticks span {
+  position: absolute;
+  top: 3px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+/* Phones and narrow windows: the map comes first, then the slider, then the panel. */
+
+@media (max-width: 900px) {
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+  }
+
+  .panel {
+    overflow: visible;
+    padding: 20px 16px;
+    border-right: 0;
+  }
+
+  .map-area {
+    flex: none;
+    height: 34vh;
+  }
+
+  /* Without a trip the form matters more than an empty map. */
+  .app:not(.has-plan) .stage {
+    order: 2;
+  }
+
+  .has-plan .stage {
+    order: -1;
+  }
+
+  .has-plan .map-area {
+    height: 56vh;
+  }
+
+  .layers {
+    top: 8px;
+    left: 8px;
+    padding: 6px;
+    font-size: 0.8125rem;
+  }
+
+  .legend {
+    margin-top: 6px;
+  }
+
+  .time {
+    padding: 10px 30px 8px 44px;
+  }
+
+  .time-head {
+    margin-left: -32px;
+  }
+
+  .time-head strong {
+    display: block;
+  }
+
+  .strip .shield {
+    left: -32px;
+  }
+
+  .ticks span:nth-child(even) {
+    display: none;
+  }
+}
