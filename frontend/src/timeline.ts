@@ -10,6 +10,11 @@ export interface Stretch {
   line: LonLat[]
 }
 
+/** How much of the slider's hours each stretch takes, in seconds. Stretches after the end get 0. */
+export function shownSeconds(stretch: Stretch, sliderEnd: number): number {
+  return Math.max(0, Math.min(sliderEnd, stretch.end) - Math.min(sliderEnd, stretch.start))
+}
+
 /** Join neighbouring checkpoints that have the same level. */
 export function stretches(route: Route): Stretch[] {
   const { checkpoints } = route
@@ -18,9 +23,7 @@ export function stretches(route: Route): Stretch[] {
     // Each checkpoint stands for the road halfway to its neighbours.
     const start = i === 0 ? checkpoint.eta : (checkpoints[i - 1].eta + checkpoint.eta) / 2
     const end =
-      i === checkpoints.length - 1
-        ? checkpoint.eta
-        : (checkpoint.eta + checkpoints[i + 1].eta) / 2
+      i === checkpoints.length - 1 ? checkpoint.eta : (checkpoint.eta + checkpoints[i + 1].eta) / 2
     const last = result.at(-1)
     if (last?.level === checkpoint.level) {
       last.end = end

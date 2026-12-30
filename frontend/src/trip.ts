@@ -9,25 +9,27 @@ export interface Place {
 export interface Trip {
   origin: Place
   destination: Place
-  departure: string // local time at the origin, for example 2027-01-02T08:00
+  /** Local time at the origin, for example 2027-01-02T08:00. Empty: the next full hour there. */
+  departure: string
   loadLb: number
   intervalMi: number
 }
 
 export const INTERVALS_MI = [10, 25, 50]
 export const DEFAULT_INTERVAL_MI = 25
+// The API checks these two again: keep them equal to the limits in backend/trips/views.py.
 export const MAX_DAYS_AHEAD = 7
+export const MAX_LOAD_LB = 80_000
 
-/** The next full hour, as the text a datetime-local field uses. */
-export function nextHour(timeZone: string, now = new Date()): string {
-  const next = new Date(now.getTime() + 3_600_000)
+/** A time as the local text a datetime-local field uses. */
+export function localTime(epochSeconds: number, timeZone: string): string {
   // Swedish dates are written 2027-01-02 08:15, which is almost the format we need.
   const text = new Intl.DateTimeFormat('sv-SE', {
     timeZone,
     dateStyle: 'short',
     timeStyle: 'short',
-  }).format(next)
-  return `${text.slice(0, 10)}T${text.slice(11, 13)}:00`
+  }).format(epochSeconds * 1000)
+  return text.replace(' ', 'T')
 }
 
 /** Interstate 80 through Wyoming is known for its wind, so there is often something to see. */
@@ -35,7 +37,7 @@ export function exampleTrip(): Trip {
   return {
     origin: { name: 'Salt Lake City, Utah', lat: 40.7608, lon: -111.891 },
     destination: { name: 'Omaha, Nebraska', lat: 41.2565, lon: -95.9345 },
-    departure: nextHour('America/Denver'),
+    departure: '',
     loadLb: 42_000,
     intervalMi: DEFAULT_INTERVAL_MI,
   }
@@ -65,7 +67,7 @@ export function tripFromQuery(query: string): Trip | null {
   const origin = place('from')
   const destination = place('to')
   const departure = values.get('depart')
-  const loadLb = Number(values.get('load') ?? NaN)
+  const loadLb = Number(values.get('load') || NaN) // an empty load is not 0 lb
   const intervalMi = Number(values.get('every'))
   if (!origin || !destination || !departure || !Number.isFinite(loadLb)) return null
   return {

@@ -36,18 +36,26 @@ class RouteScore:
         total = sum(self.miles.values()) + self.unknown_miles
         return self.unknown_miles > MAX_UNKNOWN_SHARE * total
 
+    # Rounding stops differences nobody can see (0.01 miles) from deciding a route. The
+    # explanation reads the same rounded values, so it always names the rule that decided.
+    def compared_miles(self, level: Risk) -> float:
+        return round(self.miles[level], 1)
+
+    @property
+    def compared_average(self) -> float:
+        return round(self.average_risk, 3)
+
     @property
     def sort_key(self) -> tuple:
-        # Rounding stops differences nobody can see (0.01 miles) from deciding a route.
         return (
             self.blocked,
-            round(self.miles[Risk.NO_TRAVEL], 1),
+            self.compared_miles(Risk.NO_TRAVEL),
             self.too_unknown,
             round(self.unknown_miles, 1) if self.too_unknown else 0.0,
             # From here on: the four preferences of the brief, in its order.
-            round(self.miles[Risk.SEVERE], 1),
-            round(self.miles[Risk.HIGH], 1),
-            round(self.average_risk, 3),
+            self.compared_miles(Risk.SEVERE),
+            self.compared_miles(Risk.HIGH),
+            self.compared_average,
             self.duration_s,
         )
 

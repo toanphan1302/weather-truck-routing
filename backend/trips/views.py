@@ -25,6 +25,17 @@ logger = logging.getLogger(__name__)
 # The 48 contiguous states, with a small margin.
 LAT_RANGE = (24.0, 50.0)
 LON_RANGE = (-125.5, -66.0)
+# The heatmap covers 25 miles and half a cell on each side of a road, so it can pass the border.
+CELL_LAT_RANGE = (20.0, 54.0)
+CELL_LON_RANGE = (-130.0, -61.0)
+# The ranges above also hold parts of Canada and Mexico. Those have time zones of their own.
+US_ZONES = {
+    f"America/{city}"
+    for city in (
+        "New_York Detroit Chicago Menominee Denver Boise Phoenix Los_Angeles "  # one zone each
+        "Indiana Kentucky North_Dakota"  # groups, such as America/Indiana/Knox
+    ).split()
+}
 MAX_LOAD_LB = 80_000
 INTERVALS_MI = (10, 25, 50)
 MAX_DAYS_AHEAD = 7
@@ -64,7 +75,7 @@ def api_view(view: Callable[[httpx.Client, QueryDict], tuple[dict, bool]]):
                 "No truck route connects these two places. Try an address closer to a main road.",
             )
         except ServiceError as error:
-            logger.warning("Service failure: %s", error)
+            logger.log(error.log_level, "Service failure: %s", error)
             return _error(
                 503,
                 "service_down",
@@ -90,11 +101,12 @@ def plan(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
     if query.get("interval_mi") not in map(str, INTERVALS_MI):
         raise InputError("interval_mi", "Choose checkpoints every 10, 25 or 50 miles.")
 
-    zone = ZoneInfo(tzfpy.get_tz(origin[1], origin[0]) or "America/Chicago")
+    zone = ZoneInfo(_zone_name(origin))
     departure = _departure(query.get("departure", ""), zone)
     trip = TripRequest(origin, destination, departure, load_lb, int(query["interval_mi"]))
     data, complete = plan_trip(client, trip)
-    return {**data, "time_zone": zone.key}, complete
+    # "The next full hour" changes, so an answer to an empty departure is not kept.
+    return {**data, "time_zone": zone.key}, complete and bool(query.get("departure"))
 
 
 @api_view
@@ -106,7 +118,7 @@ def heatmap_view(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
     now = datetime.now(UTC).timestamp()
     if not now - 86_400 <= departure <= now + (MAX_DAYS_AHEAD + 1) * 86_400:
         raise InputError("departure", "The departure time is outside the forecast.")
-    data = heatmap(client, [_point(cell, "cells") for cell in cells], departure, _load(query))
+    data = heatmap(client, [_cell(cell) for cell in cells], departure, _load(query))
     return data, data["missing_cells"] == 0
 
 
@@ -128,19 +140,46 @@ def _load(query: QueryDict) -> float:
     return load_lb
 
 
-def _point(text: str, field: str) -> LatLon:
-    message = "Choose a place in the 48 contiguous US states."
+def _coordinates(
+    text: str,
+    lat_range: tuple[float, float],
+    lon_range: tuple[float, float],
+    field: str,
+    message: str,
+) -> LatLon:
     parts = text.split(",")
     if len(parts) != 2:
         raise InputError(field, message)
     lat, lon = (_number(part, field, message) for part in parts)
-    if not (LAT_RANGE[0] <= lat <= LAT_RANGE[1] and LON_RANGE[0] <= lon <= LON_RANGE[1]):
+    if not (lat_range[0] <= lat <= lat_range[1] and lon_range[0] <= lon <= lon_range[1]):
         raise InputError(field, message)
     return lat, lon
 
 
+def _point(text: str, field: str) -> LatLon:
+    message = "Choose a place in the 48 contiguous US states."
+    point = _coordinates(text, LAT_RANGE, LON_RANGE, field, message)
+    zone = _zone_name(point)
+    # A pier or an island can fall in a sea zone, which starts with "Etc/".
+    if not zone.startswith("Etc/") and "/".join(zone.split("/")[:2]) not in US_ZONES:
+        raise InputError(field, message)
+    return point
+
+
+def _cell(text: str) -> LatLon:
+    message = "Send heatmap places in or near the 48 contiguous US states."
+    return _coordinates(text, CELL_LAT_RANGE, CELL_LON_RANGE, "cells", message)
+
+
+def _zone_name(point: LatLon) -> str:
+    return tzfpy.get_tz(point[1], point[0])
+
+
 def _departure(text: str, zone: ZoneInfo) -> datetime:
-    """Read a local time at the origin, for example 2027-01-02T08:00."""
+    """Read a local time at the origin, for example 2027-01-02T08:00. Empty: the next full hour."""
+    if not text:
+        soon = datetime.now(UTC) + timedelta(hours=1)
+        return soon.replace(minute=0, second=0, microsecond=0).astimezone(zone)
     try:
         departure = datetime.strptime(text, "%Y-%m-%dT%H:%M").replace(tzinfo=zone)
     except ValueError:

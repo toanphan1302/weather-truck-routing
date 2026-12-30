@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from math import isfinite
 
 import httpx
 from django.core.cache import cache
@@ -80,7 +81,7 @@ def _between(values: list[float | None], index: int, fraction: float) -> float |
 Forecasts = dict[LatLon, Forecast]
 
 
-def grid_cell(point: LatLon, grid_deg: float = GRID_SIZES_DEG[0]) -> LatLon:
+def grid_cell(point: LatLon, grid_deg: float) -> LatLon:
     """The shared forecast place for a point, so close checkpoints use one lookup."""
     lat, lon = (round(round(value / grid_deg) * grid_deg, 4) for value in point)
     return lat, lon
@@ -122,7 +123,11 @@ def fetch_forecasts(
         for forecasts in pool.map(lambda b: _fetch_batch(client, b, first, last), batches):
             found.update(forecasts)
             # A forecast with gaps is not kept, so checking again can fill them.
-            cache.set_many({keys[p]: value for p, value in forecasts.items() if value.complete})
+            whole = {keys[p]: value for p, value in forecasts.items() if value.complete}
+            cache.set_many(whole)
+            gaps = len(forecasts) - len(whole)
+            if gaps:
+                logger.warning("%d of %d forecasts have gaps", gaps, len(forecasts))
     return found
 
 
@@ -142,7 +147,7 @@ def _fetch_batch(client: httpx.Client, batch: list[LatLon], first: int, last: in
         body = _get_json(client, params)
         items = body if isinstance(body, list) else [body]
         return {place: _parse(item["hourly"]) for place, item in zip(batch, items, strict=True)}
-    except (ServiceError, KeyError, IndexError, TypeError, ValueError) as error:
+    except (ServiceError, KeyError, IndexError, TypeError, ValueError, AttributeError) as error:
         logger.warning("No forecast for %d places: %s", len(batch), error)
         return {}
 
@@ -152,17 +157,31 @@ def _hour_text(epoch: int) -> str:
 
 
 def _parse(hourly: dict) -> Forecast:
+    """Read one place. A list that is missing or has the wrong length counts as no values."""
+    hours = len(hourly["time"])
+
+    def values(name: str) -> list[float | None]:
+        found = hourly.get(name)
+        if not isinstance(found, list) or len(found) != hours:
+            return [None] * hours
+        return [_measurement(value) for value in found]
+
     return Forecast(
-        first_hour=hourly["time"][0],
-        wind=hourly["wind_speed_10m"],
-        gust=hourly["wind_gusts_10m"],
+        first_hour=int(hourly["time"][0]),
+        wind=values("wind_speed_10m"),
+        gust=values("wind_gusts_10m"),
         # Open-Meteo reports steady rain and showers separately; a truck meets both.
         rain=[
             None if rain is None or showers is None else rain + showers
-            for rain, showers in zip(hourly["rain"], hourly["showers"])
+            for rain, showers in zip(values("rain"), values("showers"))
         ],
-        snow=hourly["snowfall"],
+        snow=values("snowfall"),
     )
+
+
+def _measurement(value: object) -> float | None:
+    is_number = isinstance(value, int | float) and not isinstance(value, bool)
+    return value if is_number and isfinite(value) else None
 
 
 def _get_json(client: httpx.Client, params: dict) -> dict | list:
@@ -188,9 +207,7 @@ class PlaceWeather:
     estimated_from_mi: float | None = None  # set when a neighbour's forecast is used
 
 
-def weather_at(
-    forecasts: Forecasts, point: LatLon, moment: float, grid_deg: float = GRID_SIZES_DEG[0]
-) -> PlaceWeather:
+def weather_at(forecasts: Forecasts, point: LatLon, moment: float, grid_deg: float) -> PlaceWeather:
     """Weather for a checkpoint, from its own grid place or the closest one with data."""
     own = forecasts.get(grid_cell(point, grid_deg))
     if own and (conditions := own.at(moment)).complete:

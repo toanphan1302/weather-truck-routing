@@ -33,6 +33,7 @@ interface LayerInfo {
   limits: [number, number, number, number]
 }
 
+/** The same limits as backend/trips/risk.py. Tests on both sides hold the numbers of the brief. */
 export const LAYERS: Record<Layer, LayerInfo> = {
   risk: { label: 'Risk', unit: '', limits: [1, 2, 3, 4] },
   wind: { label: 'Wind', unit: 'mph', limits: [25, 35, 45, 55] },
@@ -43,6 +44,8 @@ export const LAYERS: Record<Layer, LayerInfo> = {
 /**
  * Put a value on a 0 to 5 scale where each whole number starts a new risk band.
  * All layers then share one colour ramp: 35 mph of wind and 0.25 in/hr of rain are both 2.
+ * Colours blend from the middle of one band to the middle of the next, so a value on a limit has
+ * an even mix of two colours. The checkpoints show the exact level.
  */
 export function bandPosition(layer: Layer, value: number): number {
   if (layer === 'risk') return value + 0.5 // the middle of the band
@@ -56,3 +59,6 @@ export function bandPosition(layer: Layer, value: number): number {
   const lastWidth = limits[3] - limits[2]
   return 4 + Math.min(1, (value - limits[3]) / lastWidth)
 }
+
+/** Routes arrive best first, so A is always the best one. */
+export const routeLetter = (index: number) => String.fromCharCode(65 + index)

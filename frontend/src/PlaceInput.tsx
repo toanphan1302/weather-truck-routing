@@ -82,7 +82,8 @@ export function PlaceInput({ name, label, value, error, onChange }: Props) {
     event.preventDefault()
   }
 
-  const note = error ?? (open && !options.length ? message : '')
+  const searchDown = message === NO_SEARCH
+  const note = error ?? (open && (searchDown || !options.length) ? message : '')
   return (
     <div className="field place">
       <label htmlFor={id}>{label}</label>
@@ -128,27 +129,35 @@ export function PlaceInput({ name, label, value, error, onChange }: Props) {
           <path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" strokeWidth="2" />
         </svg>
       </button>
-      <ul
-        ref={list}
-        id={`${id}-list`}
-        role="listbox"
-        aria-label={`${label} suggestions`}
-        hidden={!expanded}
-        // Dragging the scroll bar must not take the focus from the field.
-        onMouseDown={(event) => event.preventDefault()}
-      >
-        {options.map((option, i) => (
-          <li
-            key={option.name}
-            id={`${id}-${i}`}
-            role="option"
-            aria-selected={i === current}
-            onClick={() => choose(option)}
-          >
-            {option.name}
-          </li>
-        ))}
-      </ul>
+      <div className="place-menu" hidden={!expanded}>
+        {/* The keys and the focus of the options are on the field: see the ARIA combobox pattern. */}
+        <ul
+          ref={list}
+          id={`${id}-list`}
+          role="listbox"
+          aria-label={`${label} suggestions`}
+          // Dragging the scroll bar must not take the focus from the field.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          {options.map((option, i) => (
+            <li
+              key={option.name}
+              id={`${id}-${i}`}
+              role="option"
+              aria-selected={i === current}
+              onClick={() => choose(option)}
+            >
+              {option.name}
+            </li>
+          ))}
+        </ul>
+        {/* The menu covers the note under the field, which screen readers get. */}
+        {searchDown && (
+          <p className="note" aria-hidden="true">
+            {NO_SEARCH}
+          </p>
+        )}
+      </div>
       <p id={`${id}-note`} className={error ? 'note error' : 'note'} role="status">
         {note}
       </p>

@@ -1,12 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Plan } from './api'
-import { formatTime } from './format'
-import { routeLetter } from './Results'
-import { LEVEL_LABEL } from './risk'
-import { stretches } from './timeline'
+import { formatDayHour, formatTime } from './format'
+import { LEVEL_LABEL, routeLetter } from './risk'
+import { shownSeconds, stretches } from './timeline'
 
-const HOURS = 48
-const TICKS = [0, 12, 24, 36, 48]
+const TICKS = [0, 0.25, 0.5, 0.75, 1] // parts of the slider
 const PLAY_HOURS_PER_SECOND = 3
 
 interface Props {
@@ -17,13 +15,17 @@ interface Props {
   onSelect: (routeId: string) => void
 }
 
-const percent = (hour: number) => `${(Math.min(HOURS, Math.max(0, hour)) / HOURS) * 100}%`
+const percent = (part: number) => `${Math.min(1, Math.max(0, part)) * 100}%`
 
 /** The forecast slider, with each route drawn as a strip of road on the same hours. */
 export function TimeSlider({ plan, selectedId, hour, onHour, onSelect }: Props) {
+  const hours = plan.heatmap_hours
   const [playing, setPlaying] = useState(false)
   const position = useRef(hour)
   position.current = hour
+
+  // A new trip starts at its departure, and waits there.
+  useEffect(() => setPlaying(false), [plan])
 
   useEffect(() => {
     if (!playing) return
@@ -32,15 +34,15 @@ export function TimeSlider({ plan, selectedId, hour, onHour, onSelect }: Props) 
     let frame = requestAnimationFrame(function step(now) {
       const next = position.current + ((now - (last ?? now)) / 1000) * PLAY_HOURS_PER_SECOND
       last = now
-      onHour(Math.min(HOURS, next))
-      if (next >= HOURS) setPlaying(false)
+      onHour(Math.min(hours, next))
+      if (next >= hours) setPlaying(false)
       else frame = requestAnimationFrame(step)
     })
     return () => cancelAnimationFrame(frame)
-  }, [playing, onHour])
+  }, [playing, hours, onHour])
 
   function togglePlay() {
-    if (!playing && hour >= HOURS) onHour(0)
+    if (!playing && hour >= hours) onHour(0)
     setPlaying(!playing)
   }
 
@@ -49,7 +51,7 @@ export function TimeSlider({ plan, selectedId, hour, onHour, onSelect }: Props) 
     if (!step) return
     event.preventDefault()
     setPlaying(false)
-    onHour(Math.min(HOURS, Math.max(0, Math.round(hour) + step)))
+    onHour(Math.min(hours, Math.max(0, Math.round(hour) + step)))
   }
 
   const time = formatTime(plan.departure + hour * 3600, plan.time_zone, true)
@@ -68,11 +70,11 @@ export function TimeSlider({ plan, selectedId, hour, onHour, onSelect }: Props) 
         </p>
       </div>
       <div className="time-axis">
-        <div className="playhead" style={{ left: percent(hour) }} />
+        <div className="playhead" style={{ left: percent(hour / hours) }} />
         <input
           type="range"
           min={0}
-          max={HOURS}
+          max={hours}
           step={0.1}
           value={hour}
           aria-label="Forecast hour"
@@ -92,7 +94,8 @@ export function TimeSlider({ plan, selectedId, hour, onHour, onSelect }: Props) 
 function Strips({ plan, selectedId, onSelect }: Pick<Props, 'plan' | 'selectedId' | 'onSelect'>) {
   // These do not change while the slider moves.
   return useMemo(() => {
-    const toHour = (time: number) => (time - plan.departure) / 3600
+    const seconds = plan.heatmap_hours * 3600
+    const end = plan.departure + seconds
     return (
       <>
         {plan.routes.map((route, i) => (
@@ -105,13 +108,13 @@ function Strips({ plan, selectedId, onSelect }: Pick<Props, 'plan' | 'selectedId
             onClick={() => onSelect(route.id)}
           >
             <span className="shield">{routeLetter(i)}</span>
-            <span className="road" style={{ width: percent(toHour(route.checkpoints.at(-1)!.eta)) }}>
+            <span className="road" style={{ width: percent(route.duration_s / seconds) }}>
               {stretches(route).map((stretch) => (
                 <i
                   key={stretch.start}
                   className={stretch.level}
                   title={LEVEL_LABEL[stretch.level]}
-                  style={{ flexGrow: Math.max(0, clip(toHour(stretch.end)) - clip(toHour(stretch.start))) }}
+                  style={{ flexGrow: shownSeconds(stretch, end) }}
                 />
               ))}
             </span>
@@ -120,18 +123,11 @@ function Strips({ plan, selectedId, onSelect }: Pick<Props, 'plan' | 'selectedId
         <div className="ticks" aria-hidden="true">
           {TICKS.map((tick) => (
             <span key={tick} style={{ left: percent(tick) }}>
-              {tickLabel(plan.departure + tick * 3600, plan.time_zone)}
+              {formatDayHour(plan.departure + tick * seconds, plan.time_zone)}
             </span>
           ))}
         </div>
       </>
     )
   }, [plan, selectedId, onSelect])
-}
-
-const clip = (hour: number) => Math.min(HOURS, hour)
-
-function tickLabel(time: number, timeZone: string): string {
-  const options = { timeZone, weekday: 'short', hour: 'numeric' } as const
-  return new Intl.DateTimeFormat('en-US', options).format(time * 1000)
 }

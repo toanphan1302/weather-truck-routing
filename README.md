@@ -8,7 +8,7 @@ React, TypeScript and MapLibre in front, Django behind. There is no database and
 
 ## Run it
 
-You need Python 3.12+, Node 20.19+ and a free [TomTom key](https://developer.tomtom.com).
+You need Python 3.12+, Node 22.12+ and a free [TomTom key](https://developer.tomtom.com).
 
 ```bash
 cp .env.example .env            # then add your TomTom key
@@ -22,7 +22,12 @@ npm install
 npm run dev                     # open http://localhost:5173
 ```
 
-Run the tests with `python -m pytest` in `backend/` and `npm test` in `frontend/`. They use fake outside services, so they need no key and no network.
+Run the tests from the main folder. They use fake outside services, so they need no key and no network.
+
+```bash
+(cd backend && ../.venv/bin/python -m pytest)            # Windows: ..\.venv\Scripts\python
+(cd frontend && npm test && npm run lint)
+```
 
 ## How a trip is planned
 
@@ -32,7 +37,7 @@ form ──> /api/plan ──> 1. truck routes        TomTom, or Valhalla if Tom
                        3. forecast            Open-Meteo, at each checkpoint's own ETA
                        4. risk level          risk.py
                        5. ranking and reason  ranking.py, explain.py
-     ──> /api/heatmap ──> 48 hourly frames for the corridor, loaded once
+     ──> /api/heatmap ──> hourly frames for the 48 hours, loaded once
 ```
 
 The rules from the brief live in two small files with no network code: [`risk.py`](backend/trips/risk.py) and [`ranking.py`](backend/trips/ranking.py). Every limit, load rule and ranking step has a unit test.
@@ -63,22 +68,30 @@ The recommendation follows the brief's order: fewest Severe miles, then fewest H
 - **A route with more than 10% Unknown miles ranks below the others and is never recommended**, because Unknown miles would count as zero Severe miles. With 10% or less, the brief's order decides and the app names the Unknown miles.
 - **ETAs are driving time only**, without rest stops or fuel.
 - **Load weight means cargo.** TomTom gets the total weight, using 35,000 lb for the empty truck.
+- **Hourly rain and snow belong to a whole hour, wind to a moment.** Between two hours the app blends the wind and holds the rain and snow. Checkpoints and heatmap both do this.
+- **Times on screen are in the origin's time zone**, on the whole trip. An empty departure means the next full hour there.
 - **Checkpoint colours do not change with the slider.** They show the risk when the truck arrives. The heatmap shows the weather at the slider's hour.
 - **Trips stay within the 48 contiguous states** and start within 7 days.
 
 ## How three routes are found
 
-TomTom often returns fewer than three routes that differ enough to matter. When it does, or when one is more than 40% slower than the fastest, the app also asks for routes through up to three cities on the way. It drops any that share over 80% of their road with another route. If fewer than three remain, it shows those and says why: no other road was good enough, or a search failed.
+TomTom often returns fewer than three routes that differ enough to matter. When it does, or when one is more than 40% slower than the fastest, the app also asks for routes through up to three cities on the way. It drops any that share over 80% of their road with another route.
+
+If there are still fewer than three, TomTom's own leftovers fill the empty places: first the slower routes, then routes that share up to 95% of their road. The brief asks for three options, and the brief's order puts time last. So a route that is more than 40% slower can be recommended when its weather is safer, and the reason on screen names the extra time.
+
+If fewer than three remain even then, the app shows those and says why: no other road was good enough, or a search failed.
 
 ## Keeping the slider smooth
 
-- All 48 hours load in one request, so moving the slider makes no network calls.
+- All hours load in one request, so moving the slider makes no network calls.
 - The slow step, matching each heatmap pixel to its four closest forecasts, runs once per trip. A slider move only blends those numbers onto one canvas.
 - Slider moves do not redraw the route lines or their colours.
 
 ## Limits to know about
 
-- **Open-Meteo's free service counts every place** and allows 600 a minute, 5,000 an hour and 10,000 a day. Most trips use up to about 200 places for their checkpoints and 150 for their heatmap. The longest trips need more for their checkpoints. Forecasts are kept for an hour to save calls. Past the limit, weather shows as Unknown with a button to check again.
+- **Open-Meteo's free service counts every place** and allows 600 a minute, 5,000 an hour and 10,000 a day. Most trips use up to about 200 places for their checkpoints and 150 for their heatmap. The longest trips need more for their checkpoints. Forecasts are kept for an hour to save calls, in the memory of each server instance. Past the limit, weather shows as Unknown with a button to check again.
+- **The API is public and has no rate limit of its own.** A script could use up the TomTom and Open-Meteo quotas for the day. The app checks and limits the size of every request, but a real launch needs a rate limit in front of it, such as a Vercel Firewall rule.
+- **Checkpoints share forecast points**, which are 7 miles apart on most trips and up to 28 miles apart on long ones. So neighbours at a 10-mile interval can show the same weather. The page says how far apart the points are.
 - **Very long trips use a wider forecast grid** to stay within that budget, so their heatmaps have less detail.
 - **The backup routing service** is a public Valhalla server. It does not cover trips over about 930 miles, and its times do not include traffic.
 - **Forecasts can be wrong.** Check road conditions before driving.
@@ -92,7 +105,7 @@ TomTom often returns fewer than three routes that differ enough to matter. When 
 | `TOMTOM_API_KEY` | your TomTom key |
 | `DJANGO_SECRET_KEY` | a long random string |
 
-A custom domain also needs `DJANGO_ALLOWED_HOSTS`, for example `routes.example.com`.
+A custom domain also needs `DJANGO_ALLOWED_HOSTS`, for example `routes.example.com`. It adds to the Vercel and local addresses, which always work.
 
 ## Data sources
 

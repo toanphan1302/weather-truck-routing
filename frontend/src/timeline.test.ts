@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Checkpoint, LonLat, Route } from './api'
 import type { Level } from './risk'
-import { interpolate, stretches, truckTracker } from './timeline'
+import { interpolate, shownSeconds, stretches, truckTracker } from './timeline'
 
 /** A straight road going east: one hour and one degree between checkpoints. */
 function road(...levels: Level[]): Route {
@@ -41,6 +41,11 @@ describe('stretches', () => {
     stretches(route)
     expect(route.checkpoints.every((c) => c.line.length === 2)).toBe(true)
   })
+})
+
+it('cuts a stretch at the end of the slider', () => {
+  const stretch = { level: 'low' as const, start: 100, end: 300, line: [] }
+  expect([400, 200, 50].map((end) => shownSeconds(stretch, end))).toEqual([200, 100, 0])
 })
 
 describe('truckTracker', () => {

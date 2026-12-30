@@ -37,7 +37,9 @@ def test_a_blocked_route_with_fewer_severe_miles_is_not_hidden():
 def test_unknown_miles_are_never_called_safe():
     text = told(("A", 8, (X, 30), (L, 470)), ("B", 10, (None, 40), (L, 460)))
     assert text["reason"] == "It is the only route without a known No Travel stretch."
-    assert text["caution"].startswith("40 miles of this route have no forecast")
+    assert text["caution"] == (
+        "There is no forecast for 40 miles of this route. Check the road before you go."
+    )
     assert text["tradeoff"] == "It takes 2 h longer than the fastest route."
 
 
@@ -58,3 +60,26 @@ def test_no_recommendation_names_its_cause():
     assert part["reason"].startswith("More than 10% of each route has no forecast")
     mixed = told(("A", 8, (None, 100), (L, 400)), ("B", 9, (X, 9), (L, 400)))
     assert mixed["reason"].startswith("One route has a No Travel stretch. More than 10% of each")
+    assert (part["status"], mixed["status"]) == ("unsure", "unsure")
+
+
+def test_the_status_matches_the_verdict():
+    assert told(("A", 8, (L, 500)))["status"] == "recommended"
+    assert told(("A", 8, (X, 5)), ("B", 9, (X, 9)))["status"] == "do_not_travel"
+    assert told(("A", 8, (None, 500)))["status"] == "unsure"
+
+
+def test_values_that_decided_never_look_equal():
+    miles = told(("A", 8, (S, 10.4), (L, 489)), ("B", 10, (S, 10.2), (L, 489)))
+    assert miles["reason"].endswith("10.2 miles, against 10.4 miles.")
+    average = told(("A", 8, (M, 202), (L, 298)), ("B", 10, (M, 201), (L, 299)))
+    assert average["reason"].endswith("0.402, against 0.404.")
+    one = told(("A", 8, (S, 5), (L, 495)), ("B", 10, (S, 1.2), (L, 498.8)))
+    assert one["reason"].endswith("1 mile, against 5 miles.")
+
+
+def test_a_blocked_route_with_a_full_forecast_is_not_forgotten():
+    text = told(("A", 8, (L, 500)), ("B", 9, (None, 90), (L, 400)), ("C", 10, (X, 5), (L, 495)))
+    assert text["reason"].startswith(
+        "Of the routes without a No Travel stretch, it is the only one with enough forecast"
+    )

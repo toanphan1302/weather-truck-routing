@@ -1,41 +1,16 @@
 """The API from request to answer, with fake outside services."""
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from itertools import pairwise
-from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
 
 from trips.geo import distance_mi
-from trips.planner import CORRIDOR_MI, MAX_CORRIDOR_CELLS
+from trips.planner import CORRIDOR_MI, HEATMAP_HOURS, MAX_CORRIDOR_CELLS
 
-from .fakes import HOUR, line, tomtom_route, valhalla_answer
-
-DENVER, OMAHA = (39.74, -104.98), (41.26, -95.93)
-
-
-@pytest.fixture
-def departure():
-    return (datetime.now(UTC) + timedelta(hours=5)).replace(minute=0, second=0, microsecond=0)
-
-
-@pytest.fixture
-def ask(client, departure):
-    def send(**changes):
-        # Denver is 7 hours behind UTC in winter and 6 in summer.
-        local = departure.astimezone(ZoneInfo("America/Denver"))
-        query = {
-            "origin": "39.74,-104.98",
-            "destination": "41.26,-95.93",
-            "departure": local.strftime("%Y-%m-%dT%H:%M"),
-            "load_lb": 20_000,
-            "interval_mi": 25,
-        }
-        return client.get("/api/plan", {**query, **changes})
-
-    return send
+from .fakes import DENVER, HOUR, OMAHA, line, tomtom_route, valhalla_answer
 
 
 def test_a_calm_trip_gives_three_routes_and_recommends_the_fastest(ask, departure):
@@ -46,6 +21,8 @@ def test_a_calm_trip_gives_three_routes_and_recommends_the_fastest(ask, departur
     assert body["departure"] == departure.timestamp()
     assert body["time_zone"] == "America/Denver"
     assert body["recommended_id"] == body["routes"][0]["id"]
+    assert body["explanation"]["status"] == "recommended"
+    assert body["heatmap_hours"] == HEATMAP_HOURS
     assert body["routes"][0]["duration_s"] == min(r["duration_s"] for r in body["routes"])
     assert "s-maxage" in response["Cache-Control"]
 
@@ -59,6 +36,10 @@ def test_checkpoints_follow_the_chosen_distance_and_cover_the_whole_route(ask, i
         assert miles[-1] == pytest.approx(route["distance_mi"], abs=0.1)
         assert all(b - a == pytest.approx(interval, abs=0.1) for a, b in pairwise(miles[:-1]))
         assert all(a["end_mi"] == b["start_mi"] for a, b in pairwise(points))
+        # Each checkpoint stands for the road halfway to its neighbours.
+        middles = [(a + b) / 2 for a, b in pairwise(miles)]
+        assert [p["start_mi"] for p in points] == pytest.approx([0, *middles], abs=0.2)
+        assert points[-1]["end_mi"] == route["distance_mi"]
         assert all(a["line"][-1] == b["line"][0] for a, b in pairwise(points))
         assert sum(route["miles_by_level"].values()) == pytest.approx(route["distance_mi"], abs=0.5)
 
@@ -153,7 +134,10 @@ def test_no_route_is_recommended_when_all_are_blocked(ask, world):
 
 def test_a_checkpoint_without_data_borrows_the_closest_forecast_and_says_so(ask, world):
     world.weather = lambda place, time: None if -101.15 < place[1] < -100.85 else {}
-    checkpoints = [c for r in ask(interval_mi=10).json()["routes"] for c in r["checkpoints"]]
+    response = ask(interval_mi=10)
+    # Asking again could give the real forecast.
+    assert response["Cache-Control"] == "no-store"
+    checkpoints = [c for r in response.json()["routes"] for c in r["checkpoints"]]
     estimated = [c for c in checkpoints if c["estimated_from_mi"] is not None]
     assert estimated
     assert all(0 < c["estimated_from_mi"] <= 25 for c in estimated)
@@ -166,6 +150,7 @@ def test_weather_that_is_missing_everywhere_is_unknown_and_never_low(ask, world)
     body = response.json()
     assert {c["level"] for r in body["routes"] for c in r["checkpoints"]} == {"unknown"}
     assert body["recommended_id"] is None
+    assert body["explanation"]["status"] == "unsure"
     assert {route["average_risk"] for route in body["routes"]} == {None}
     assert body["explanation"]["headline"] == "No recommendation"
     assert response["Cache-Control"] == "no-store"
@@ -196,8 +181,9 @@ def test_a_failed_search_for_more_routes_is_reported_and_not_kept(ask, world):
     world.tomtom = lambda stops: direct if len(stops) == 2 else httpx.Response(429)
     response = ask()
     assert response.json()["notices"] == [
-        "Only one truck route was found. TomTom did not answer every search, so there may be "
-        "more. Compare again to look for them."
+        "Only one truck route was found.",
+        "TomTom did not answer every search for other roads, so a better route may be missing. "
+        "Compare again to look for it.",
     ]
     assert response["Cache-Control"] == "no-store"
     before = len(world.calls("tomtom"))
@@ -222,11 +208,15 @@ def test_the_backup_service_answers_when_tomtom_is_down(ask, world):
     assert {route["provider"] for route in body["routes"]} == {"Valhalla"}
     assert body["routes"][0]["distance_mi"] == pytest.approx(485, abs=10)
     assert "backup service" in body["notices"][0]
-    assert body["notices"][1] == "Only 2 truck routes were found."
+    assert body["notices"][1] == (
+        "Only 2 truck routes were found. The backup service finds fewer alternatives."
+    )
     # Valhalla cannot read a query string in which spaces are written as "+".
     [request] = world.calls("valhalla")
     assert request.method == "POST"
-    assert json.loads(request.content)["costing"] == "truck"
+    sent = json.loads(request.content)
+    assert (sent["costing"], sent["units"]) == ("truck", "miles")
+    assert sent["costing_options"]["truck"]["weight"] == 24.9  # tonnes: 35,000 + 20,000 lb
 
 
 def test_a_clear_error_when_both_routing_services_are_down(ask, world):
@@ -248,6 +238,9 @@ def test_a_place_no_truck_can_reach(ask, world):
     ("changes", "field"),
     [
         ({"origin": "51.5,-0.1"}, "origin"),
+        ({"origin": "43.65,-79.38"}, "origin"),  # Toronto
+        ({"destination": "25.67,-100.31"}, "destination"),  # Monterrey
+        ({"destination": "31.69,-106.42"}, "destination"),  # Ciudad Juarez
         ({"destination": "nowhere"}, "destination"),
         ({"destination": "39.74,-104.98"}, "destination"),
         ({"departure": "2020-01-01T08:00"}, "departure"),
@@ -303,11 +296,44 @@ def test_heatmap_hours_and_layers_hold_their_own_weather(client, world, departur
         "snowfall": 1.5 if time == start + 11 * HOUR else 0,
     }
     query = {"cells": "40,-100;41,-100", "departure": start, "load_lb": 0}
-    layers = client.get("/api/heatmap", query).json()["layers"]
+    body = client.get("/api/heatmap", query).json()
+    layers = body["layers"]
+    assert body["first_hour"] == start
     assert [frame[0] for frame in layers["wind"]] == list(range(49))
     assert [hour for hour, frame in enumerate(layers["rain"]) if frame == [0.3, 0.3]] == [5]
     assert [hour for hour, frame in enumerate(layers["snow"]) if frame == [1.5, 1.5]] == [10]
     assert [layers["risk"][hour][0] for hour in (0, 5, 10, 24, 25, 35, 45)] == [0, 2, 2, 0, 1, 2, 3]
+
+
+def test_heatmap_frames_are_on_clock_hours_when_the_departure_is_not(client, world, departure):
+    start = departure.timestamp()
+    world.weather = lambda place, time: {"rain": 0.3 if time == start + HOUR else 0}
+    query = {"cells": "40,-100", "departure": start + 30 * 60, "load_lb": 0}
+    body = client.get("/api/heatmap", query).json()
+    assert body["first_hour"] == start
+    assert body["missing_cells"] == 0
+    # One frame more, so there is wind on both sides of the last half hour.
+    assert len(body["layers"]["wind"]) == 50
+    assert [hour for hour, frame in enumerate(body["layers"]["rain"]) if frame == [0.3]] == [0]
+
+
+def test_the_heatmap_risk_uses_the_wind_in_the_middle_of_the_hour(client, world, departure):
+    start = departure.timestamp()
+    world.weather = lambda place, time: {"wind_speed_10m": 30 if time == start else 50}
+    query = {"cells": "40,-100", "departure": start, "load_lb": 0}
+    layers = client.get("/api/heatmap", query).json()["layers"]
+    assert layers["wind"][0] == [30]
+    assert layers["risk"][0] == [2]  # 40 mph
+
+
+def test_an_empty_departure_means_the_next_full_hour_and_is_not_kept(ask):
+    before = datetime.now(UTC).timestamp()
+    response = ask(departure="")
+    after = datetime.now(UTC).timestamp()
+    leaves = response.json()["departure"]
+    assert leaves % HOUR == 0
+    assert before < leaves <= after + HOUR
+    assert response["Cache-Control"] == "no-store"
 
 
 def test_the_heatmap_covers_the_corridor_for_48_hours(ask, client, world):
@@ -346,3 +372,39 @@ def test_a_heatmap_cell_with_only_some_hours_counts_as_missing(client, world, de
     assert body["missing_cells"] == 1
     assert body["layers"]["risk"][0] == [0, 0]
     assert body["layers"]["risk"][48] == [None, 0]
+
+
+@pytest.mark.parametrize(
+    ("changes", "field"),
+    [
+        ({"cells": ";".join(["40,-100"] * (MAX_CORRIDOR_CELLS + 1))}, "cells"),
+        ({"cells": ""}, "cells"),
+        ({"cells": "19,-100"}, "cells"),
+        ({"cells": "40,-140"}, "cells"),
+        ({"departure": "soon"}, "departure"),
+        ({"departure": 0}, "departure"),
+        ({"departure": 4e9}, "departure"),
+        ({"load_lb": 80_001}, "load_lb"),
+    ],
+)
+def test_bad_heatmap_input_names_the_field(client, world, departure, changes, field):
+    query = {"cells": "40,-100", "departure": departure.timestamp(), "load_lb": 0}
+    response = client.get("/api/heatmap", {**query, **changes})
+    assert response.status_code == 400
+    assert response.json()["error"]["field"] == field
+    assert not world.requests
+
+
+@pytest.mark.parametrize(
+    ("origin", "destination"),
+    [
+        ((24.56, -81.78), (25.76, -80.19)),  # Key West to Miami
+        ((48.99, -122.75), (47.61, -122.33)),  # Blaine to Seattle
+        ((46.86, -67.99), (44.8, -68.77)),  # Presque Isle to Bangor
+    ],
+)
+def test_the_heatmap_accepts_every_place_of_a_trip_at_the_border(ask, client, origin, destination):
+    plan = ask(origin="{},{}".format(*origin), destination="{},{}".format(*destination)).json()
+    cells = ";".join(f"{lat},{lon}" for lat, lon in plan["corridor"]["cells"])
+    query = {"cells": cells, "departure": plan["departure"], "load_lb": 0}
+    assert client.get("/api/heatmap", query).status_code == 200

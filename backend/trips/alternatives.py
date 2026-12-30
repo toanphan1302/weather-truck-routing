@@ -1,6 +1,7 @@
 """Finds up to three useful and different truck routes for a trip."""
 
 import logging
+from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 WANTED_ROUTES = 3
 MAX_SLOWDOWN = 1.4  # a route this much slower than the fastest is not a real choice
 MAX_OVERLAP = 0.8  # routes that share more than this are the same choice
+SAME_ROUTE = 0.95  # above this there is nothing new to show, even to fill an empty place
 SAME_ROAD_MI = 2
 MAX_VIA_REQUESTS = 3
 MAX_VIA_DETOUR = 1.35  # straight-line distance through the city, against going direct
@@ -30,18 +32,19 @@ class RouteSet:
     notices: list[str] = field(default_factory=list)
     # False when a service failed, so asking again could give more or better routes.
     complete: bool = True
+    keep_s: int = 15 * 60  # how long to remember the answer; 0 means ask again every time
 
 
 def find_routes(
     client: httpx.Client, origin: LatLon, destination: LatLon, departure: datetime, load_lb: float
 ) -> RouteSet:
-    """Routes for a trip. A complete answer is kept in memory for 15 minutes."""
+    """Routes for a trip, from memory when the same trip was planned a short time ago."""
     key = f"{origin}{destination}{departure:%Y%m%d%H%M}{load_lb}".replace(" ", "")
     saved = caches["routes"].get(key)
     if saved is None:
         saved = _find_routes(client, origin, destination, departure, load_lb)
-        if saved.complete:
-            caches["routes"].set(key, saved)
+        if saved.keep_s:
+            caches["routes"].set(key, saved, saved.keep_s)
     return saved
 
 
@@ -51,40 +54,59 @@ def _find_routes(
     try:
         found = tomtom_routes(client, [origin, destination], departure, load_lb)
     except ServiceError as error:
-        logger.warning("Using the backup routing service: %s", error)
+        logger.log(error.log_level, "Using the backup routing service: %s", error)
         return _backup_routes(client, origin, destination, load_lb)
 
-    fastest = min(route.duration_s for route in found)
-    good = [route for route in found if route.duration_s <= fastest * MAX_SLOWDOWN]
+    limit = min(route.duration_s for route in found) * MAX_SLOWDOWN
+    routes = _different([route for route in found if route.duration_s <= limit], [])
     failures = 0
-    if len(good) < WANTED_ROUTES:
-        more, failures = _via_routes(client, origin, destination, departure, load_lb, good)
-        good += more
-    # A slow route still helps the driver when there is nothing better to show.
-    slow = [route for route in found if route.duration_s > fastest * MAX_SLOWDOWN]
-    routes = (good + slow)[:WANTED_ROUTES]
-    routes.sort(key=lambda r: r.duration_s)
-    if len(routes) == WANTED_ROUTES:
-        return RouteSet(routes)
-    why = (
-        "TomTom did not answer every search, so there may be more. Compare again to look for them."
-        if failures
-        else "Other roads were much longer or nearly the same."
-    )
-    return RouteSet(routes, [f"{_count_text(len(routes))} {why}"], complete=not failures)
+    if len(routes) < WANTED_ROUTES:
+        more, failures = _via_routes(client, origin, destination, departure, load_lb, routes)
+        routes += _different([route for route in more if route.duration_s <= limit], routes)
+    # TomTom's slow routes, then its similar ones, still help when there is nothing better.
+    for max_overlap in (MAX_OVERLAP, SAME_ROUTE):
+        if len(routes) < WANTED_ROUTES:
+            routes += _different(found, routes, max_overlap)
+    routes = sorted(routes[:WANTED_ROUTES], key=lambda r: r.duration_s)
+
+    notices = []
+    if len(routes) < WANTED_ROUTES:
+        why = "" if failures else " Other roads were much longer or nearly the same."
+        notices.append(_count_text(len(routes)) + why)
+    if failures:
+        notices.append(
+            "TomTom did not answer every search for other roads, so a better route may be "
+            "missing. Compare again to look for it."
+        )
+        return RouteSet(routes, notices, complete=False, keep_s=0)
+    return RouteSet(routes, notices)
+
+
+def _different(
+    routes: Sequence[Route], existing: Sequence[Route], max_overlap: float = MAX_OVERLAP
+) -> list[Route]:
+    """The routes that are a new choice next to the existing ones and each other."""
+    kept: list[Route] = []
+    for route in sorted(routes, key=lambda r: r.duration_s):
+        if all(overlap(route, other) <= max_overlap for other in [*existing, *kept]):
+            kept.append(route)
+    return kept
 
 
 def _backup_routes(
     client: httpx.Client, origin: LatLon, destination: LatLon, load_lb: float
 ) -> RouteSet:
-    routes = valhalla_routes(client, [origin, destination], load_lb)[:WANTED_ROUTES]
+    routes = valhalla_routes(client, origin, destination, load_lb)[:WANTED_ROUTES]
     notices = [
         "TomTom did not answer, so these routes come from the backup service (Valhalla). "
         "Its driving times do not include traffic."
     ]
     if len(routes) < WANTED_ROUTES:
-        notices.append(_count_text(len(routes)))
-    return RouteSet(sorted(routes, key=lambda r: r.duration_s), notices, complete=False)
+        notices.append(f"{_count_text(len(routes))} The backup service finds fewer alternatives.")
+    # Kept for a short time: the public backup server must not get the same question repeatedly,
+    # and TomTom must get another chance soon.
+    routes.sort(key=lambda r: r.duration_s)
+    return RouteSet(routes, notices, complete=False, keep_s=3 * 60)
 
 
 def _count_text(count: int) -> str:
@@ -100,7 +122,7 @@ def _via_routes(
     load_lb: float,
     existing: Sequence[Route],
 ) -> tuple[list[Route], int]:
-    """Routes through other cities that are worth showing, and how many searches failed."""
+    """Routes through other cities, and how many of the searches failed."""
 
     def request(city: City) -> list[Route] | None:
         stops = [origin, city.location, destination]
@@ -110,21 +132,13 @@ def _via_routes(
             return []
         except ServiceError as error:
             # One search that fails must not spoil the trip.
-            logger.warning("No route through %s: %s", city.label, error)
+            logger.log(error.log_level, "No route through %s: %s", city.label, error)
             return None
 
     cities = via_cities(origin, destination, existing)
     with ThreadPoolExecutor(MAX_VIA_REQUESTS) as pool:
         answers = list(pool.map(request, cities))
-    candidates = [route for routes in answers if routes for route in routes]
-
-    limit = min(route.duration_s for route in existing) * MAX_SLOWDOWN
-    kept: list[Route] = []
-    for route in sorted(candidates, key=lambda r: r.duration_s):
-        is_new = all(overlap(route, other) <= MAX_OVERLAP for other in [*existing, *kept])
-        if route.duration_s <= limit and is_new:
-            kept.append(route)
-    return kept, answers.count(None)
+    return [route for routes in answers if routes for route in routes], answers.count(None)
 
 
 def via_cities(origin: LatLon, destination: LatLon, existing: Sequence[Route]) -> list[City]:
@@ -175,12 +189,17 @@ def route_names(routes: Sequence[Route]) -> list[str]:
                 if min(distance_mi(city.location, start), distance_mi(city.location, end)) > 30
             ]
         )
+    every_city = {city for cities in passed for city in cities}
+    uses = Counter(city.name for city in every_city)
     names = []
     for i, cities in enumerate(passed):
         others = {city for j, list_ in enumerate(passed) if j != i for city in list_}
         own = [city for city in cities if city not in others]
         largest = sorted(own, key=lambda c: c.population, reverse=True)[:2]
-        in_order = [city.name for city in own if city in largest]
+        # Two routes can pass different cities with one name, such as Springfield.
+        in_order = [
+            city.label if uses[city.name] > 1 else city.name for city in own if city in largest
+        ]
         if in_order:
             names.append("Through " + " and ".join(in_order))
         else:

@@ -1,5 +1,16 @@
 import { expect, it } from 'vitest'
-import { bandPosition, LAYERS, type Layer } from './risk'
+import { bandPosition, LAYERS, type Layer, RISK_LEVELS, routeLetter } from './risk'
+
+it('has the limits of the brief', () => {
+  expect(LAYERS.wind.limits).toEqual([25, 35, 45, 55])
+  expect(LAYERS.rain.limits).toEqual([0.1, 0.25, 0.5, 1])
+  expect(LAYERS.snow.limits).toEqual([0.5, 1, 2, 3])
+  expect(RISK_LEVELS).toEqual(['low', 'moderate', 'high', 'severe', 'no_travel'])
+})
+
+it('names routes with letters', () => {
+  expect([0, 1, 2, 3].map(routeLetter)).toEqual(['A', 'B', 'C', 'D'])
+})
 
 it.each(['wind', 'rain', 'snow'] as Layer[])('starts a new %s band at every limit', (layer) => {
   LAYERS[layer].limits.forEach((limit, i) => {

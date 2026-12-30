@@ -6,14 +6,10 @@ import {
   formatDuration,
   formatMiles,
   formatTime,
-  placeName,
   zoneName,
 } from './format'
-import { LEVEL_LABEL, RISK_LEVELS, type Level } from './risk'
+import { LEVEL_LABEL, type Level, RISK_LEVELS, routeLetter } from './risk'
 import type { Trip } from './trip'
-
-/** Routes arrive best first, so A is always the best one. */
-export const routeLetter = (index: number) => 'ABC'[index]
 
 interface Props {
   /** The trip this plan answers, which can differ from what the form says now. */
@@ -39,7 +35,7 @@ export const Results = memo(function Results(props: Props) {
           {plan.load_lb.toLocaleString('en-US')} lb
         </span>
       </p>
-      <div className={`sign ${signLook(plan)}`} role="status">
+      <div className={`sign ${plan.explanation.status}`}>
         <h2>{headline}</h2>
         <p>{reason}</p>
         {tradeoff && <p>{tradeoff}</p>}
@@ -52,8 +48,8 @@ export const Results = memo(function Results(props: Props) {
       ))}
       {plan.routes.some((route) => route.miles_by_level.unknown > 0) && (
         <p className="notice">
-          Some forecasts did not arrive. The free weather service may have reached its limit,
-          which can take up to an hour to reset.{' '}
+          Some forecasts did not arrive. The free weather service may have reached its limit, which
+          can take up to an hour to reset.{' '}
           <button type="button" className="plain" onClick={onCheckAgain}>
             Check the weather again
           </button>
@@ -81,12 +77,6 @@ export const Results = memo(function Results(props: Props) {
     </section>
   )
 })
-
-/** Purple means No Travel. A trip without any forecast is not that; it gets the Unknown grey. */
-function signLook(plan: Plan): string {
-  if (plan.recommended_id) return ''
-  return plan.routes.every((route) => route.miles_by_level.no_travel > 0) ? 'stop' : 'unsure'
-}
 
 interface RouteItemProps extends Omit<Props, 'trip' | 'selectedId' | 'onCheckAgain'> {
   route: Route
@@ -133,7 +123,9 @@ function RouteItem(props: RouteItemProps) {
             </div>
             <div>
               <dt>Average risk</dt>
-              <dd>{route.average_risk === null ? 'Unknown' : `${route.average_risk.toFixed(2)} of 4`}</dd>
+              <dd>
+                {route.average_risk === null ? 'Unknown' : `${route.average_risk.toFixed(2)} of 4`}
+              </dd>
             </div>
             <div>
               <dt>Route from</dt>
@@ -150,9 +142,7 @@ function RouteItem(props: RouteItemProps) {
                   <span className="level">{LEVEL_LABEL[checkpoint.level]}</span>
                   <span className="where">
                     Mile {Math.round(checkpoint.mile).toLocaleString('en-US')},{' '}
-                    {placeName(checkpoint).toLowerCase().startsWith('near')
-                      ? `near ${checkpoint.near}`
-                      : 'open road'}
+                    {checkpoint.near ? `near ${checkpoint.near}` : 'open road'}
                   </span>
                   <span className="weather">
                     {[describeWeather(checkpoint), ...checkpointNotes(checkpoint)].join('. ')}

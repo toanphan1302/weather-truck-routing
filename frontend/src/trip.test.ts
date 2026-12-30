@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { withTimeout } from './abort'
+import { CITIES } from './cities'
 import { findPlace, matchCities, mergePlaces, parseCoordinates, toPlaces } from './places'
-import { nextHour, type Place, type Trip, tripFromQuery, tripToQuery } from './trip'
+import { localTime, type Place, type Trip, tripFromQuery, tripToQuery } from './trip'
 
 const trip: Trip = {
   origin: { name: "Coeur d'Alene & Post Falls, Idaho", lat: 47.67768, lon: -116.78047 },
@@ -19,6 +21,7 @@ describe('share link', () => {
     expect(tripFromQuery('')).toBeNull()
     expect(tripFromQuery(tripToQuery(trip).replace('from=', 'x='))).toBeNull()
     expect(tripFromQuery(tripToQuery(trip).replace('load=0', 'load=heavy'))).toBeNull()
+    expect(tripFromQuery(tripToQuery(trip).replace('load=0', 'load='))).toBeNull()
   })
 
   it('falls back to 25 miles for an unknown checkpoint distance', () => {
@@ -26,13 +29,31 @@ describe('share link', () => {
   })
 })
 
-it('offers the next full hour in the given time zone', () => {
-  const now = new Date('2027-01-02T05:20:00Z')
-  expect(nextHour('America/New_York', now)).toBe('2027-01-02T01:00')
-  expect(nextHour('America/Denver', now)).toBe('2027-01-01T23:00')
-  expect(nextHour('America/Los_Angeles', new Date('2027-01-02T07:20:00Z'))).toBe(
-    '2027-01-02T00:00',
-  )
+it('writes a time as the local time of the origin', () => {
+  const time = Date.parse('2027-01-02T05:20:00Z') / 1000
+  expect(localTime(time, 'America/New_York')).toBe('2027-01-02T00:20')
+  expect(localTime(time, 'America/Denver')).toBe('2027-01-01T22:20')
+})
+
+describe('withTimeout', () => {
+  it('stops with the other signal', () => {
+    const other = new AbortController()
+    const signal = withTimeout(other.signal, 60_000)
+    expect(signal.aborted).toBe(false)
+    other.abort()
+    expect(signal.aborted).toBe(true)
+    expect(withTimeout(other.signal, 60_000).aborted).toBe(true)
+  })
+
+  it('stops after the time', () => {
+    vi.useFakeTimers()
+    const signal = withTimeout(new AbortController().signal, 5000)
+    vi.advanceTimersByTime(4999)
+    expect(signal.aborted).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(signal.aborted).toBe(true)
+    vi.useRealTimers()
+  })
 })
 
 it('reads typed coordinates', () => {
@@ -60,6 +81,15 @@ describe('city list', () => {
     expect(names(matchCities('lake'))).toEqual(['Salt Lake City, Utah'])
     expect(names(matchCities('Omaha, Neb'))).toEqual(['Omaha, Nebraska'])
     expect(matchCities('123 Main Street')).toEqual([])
+  })
+
+  it('puts the exact name first, then names that start with the text', () => {
+    const found = names(matchCities('san'))
+    expect(found[0]).toMatch(/^San/)
+    for (const [i, city] of names(CITIES).entries()) {
+      const name = city.split(',')[0]
+      expect(names(matchCities(name))[0].split(',')[0], `city ${i}`).toBe(name)
+    }
   })
 
   it('shows a listed city once, but keeps other places with that name', () => {
@@ -98,15 +128,19 @@ describe('text typed without a choice from the list', () => {
   it.each([
     [' omaha ', 'Omaha, Nebraska'],
     ['chic', 'Chicago, Illinois'],
+    ['lake', 'Salt Lake City, Utah'],
   ])('takes %j as a listed city without a search', async (text, name) => {
     expect((await findPlace(text, signal))?.name).toBe(name)
     expect(search).not.toHaveBeenCalled()
   })
 
-  it.each(['York', '100 Omaha Street'])('searches for %j, which is no listed city', async (text) => {
-    expect(await findPlace(text, signal)).toBeNull()
-    expect(search).toHaveBeenCalledOnce()
-  })
+  it.each(['Yorktown', '100 Omaha Street'])(
+    'searches for %j, which is no listed city',
+    async (text) => {
+      expect(await findPlace(text, signal)).toBeNull()
+      expect(search).toHaveBeenCalledOnce()
+    },
+  )
 
   it('finds nothing for empty text', async () => {
     expect(await findPlace('  ', signal)).toBeNull()

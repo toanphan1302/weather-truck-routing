@@ -50,5 +50,14 @@ export default function MapView({ plan, heat, selectedId, layer, hour, opened, o
     if (opened) map?.openCheckpoint(opened.checkpoint)
   }, [map, opened])
 
-  return <div ref={container} className="map" role="region" aria-label="Map of the routes" />
+  return (
+    <>
+      <section ref={container} className="map" aria-label="Map of the routes" />
+      {map?.isPlain && (
+        <p className="map-note" role="status">
+          The street map did not load, so the background is empty. Routes and weather still work.
+        </p>
+      )}
+    </>
+  )
 }

@@ -2,10 +2,13 @@ from itertools import pairwise
 
 import pytest
 
+from trips.alternatives import route_names
+from trips.cities import all_cities
 from trips.geo import distance_mi, interpolate, simplify
 from trips.planner import CORRIDOR_MI, MAX_CORRIDOR_CELLS, checkpoint_miles, corridor_cells
 from trips.services.routing import build_route, decode_polyline
 from trips.services.weather import Forecast, weather_at
+from trips.views import _point
 
 from .fakes import encode_polyline, line
 
@@ -37,9 +40,9 @@ def test_the_number_that_is_shown_is_the_number_that_sets_the_level():
 
 def test_the_closest_place_with_data_is_used_within_25_miles():
     places = {(40.3, -100.0): forecast(), (40.2, -100.0): forecast()}
-    weather = weather_at(places, (40.0, -100.0), 0)
+    weather = weather_at(places, (40.0, -100.0), 0, 0.1)
     assert weather.estimated_from_mi == pytest.approx(13.8, abs=0.1)
-    assert weather_at({(40.4, -100.0): forecast()}, (40.0, -100.0), 0).conditions is None
+    assert weather_at({(40.4, -100.0): forecast()}, (40.0, -100.0), 0, 0.1).conditions is None
 
 
 def test_checkpoint_miles_skip_a_mark_next_to_the_destination():
@@ -90,3 +93,35 @@ def test_simplify_keeps_corners_and_drops_straight_points():
 
 def test_interpolate_holds_at_both_ends():
     assert [interpolate(x, [0, 10], [5, 6]) for x in (-1, 5, 11)] == [5, 5.5, 6]
+
+
+def test_cities_that_share_a_name_get_their_state():
+    towns = [c for c in all_cities() if c.name == "Springfield" and c.state in ("IL", "MO")]
+    routes = []
+    for lat, lon in (town.location for town in towns):
+        points = line((lat, lon - 1), (lat, lon + 1))
+        end = distance_mi(points[0], points[-1])
+        routes.append(build_route(points, [(0, 0, 0), (100, end, 3600)], "Test"))
+    first, second = route_names(routes)
+    assert {name[-15:-4] for name in (first, second)} == {"Springfield"}
+    assert {first[-2:], second[-2:]} == {"IL", "MO"}
+
+
+def test_every_city_on_the_list_is_accepted_as_a_us_place():
+    for city in all_cities():
+        assert _point("{},{}".format(*city.location), "origin") == city.location
+
+
+@pytest.mark.parametrize(
+    ("points", "progress"),
+    [
+        ([], []),
+        ([(40.0, -100.0)], [(0, 0, 0)]),
+        ([(40.0, -100.0), (40.0, -99.0)], []),
+        ([(40.0, -100.0), (40.0, -99.0)], [(0, 0, 0), (1, 0, 60)]),
+        ([(40.0, -100.0), (40.0, -99.0)], [(0, 0, 0), (1, 53, 0)]),
+    ],
+)
+def test_a_route_without_a_road_is_refused(points, progress):
+    with pytest.raises(ValueError, match="a route needs"):
+        build_route(points, progress, "Test")

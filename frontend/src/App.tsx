@@ -5,8 +5,8 @@ import { MapBoundary } from './MapBoundary'
 import { Results } from './Results'
 import type { Layer } from './risk'
 import { TimeSlider } from './TimeSlider'
-import { type Trip, tripFromQuery, tripToQuery } from './trip'
 import { TripForm } from './TripForm'
+import { localTime, type Trip, tripFromQuery, tripToQuery } from './trip'
 
 // The map library is large. The form can be used while it loads.
 const MapView = lazy(() => import('./MapView'))
@@ -20,38 +20,45 @@ export function App() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<ApiError | null>(null)
   const [heat, setHeat] = useState<Heat | null>(null)
-  const [heatFailed, setHeatFailed] = useState(false)
+  const [heatProblem, setHeatProblem] = useState<string | null>(null)
   const [layer, setLayer] = useState<Layer>('risk')
   const [hour, setHour] = useState(0)
   const lastTrip = useRef<Trip | null>(null)
   const planRequest = useRef<AbortController | null>(null)
   const heatRequest = useRef<AbortController | null>(null)
+  const stage = useRef<HTMLDivElement>(null)
   const plan = shown?.plan ?? null
 
   const loadHeat = useCallback(async (forPlan: Plan) => {
     heatRequest.current?.abort()
-    const { signal } = (heatRequest.current = new AbortController())
+    const request = new AbortController()
+    const { signal } = request
+    heatRequest.current = request
     setHeat(null)
-    setHeatFailed(false)
+    setHeatProblem(null)
     try {
       const found = await fetchHeat(forPlan, signal)
       if (!signal.aborted) setHeat(found)
-    } catch {
-      if (!signal.aborted) setHeatFailed(true)
+    } catch (problem) {
+      if (!signal.aborted) setHeatProblem(toApiError(problem).message)
     }
   }, [])
 
   const compare = useCallback(
-    async (trip: Trip) => {
+    async (asked: Trip) => {
       planRequest.current?.abort()
-      const { signal } = (planRequest.current = new AbortController())
-      lastTrip.current = trip
+      const request = new AbortController()
+      const { signal } = request
+      planRequest.current = request
+      lastTrip.current = asked
       setBusy(true)
       setStale(true)
       setError(null)
       try {
-        const found = await fetchPlan(trip, signal)
+        const found = await fetchPlan(asked, signal)
         if (signal.aborted) return
+        // The link holds the real departure, also when the field was empty.
+        const trip = { ...asked, departure: localTime(found.departure, found.time_zone) }
         window.history.replaceState(null, '', `?${tripToQuery(trip)}`)
         setShown({ trip, plan: found })
         setStale(false)
@@ -63,7 +70,7 @@ export function App() {
       } catch (problem) {
         if (signal.aborted) return
         setBusy(false)
-        setError(problem instanceof ApiError ? problem : new ApiError('Something went wrong.'))
+        setError(toApiError(problem))
       }
     },
     [loadHeat],
@@ -85,7 +92,11 @@ export function App() {
     (field: string) => setError((current) => (current?.field === field ? null : current)),
     [],
   )
-  const openCheckpoint = useCallback((checkpoint: Checkpoint) => setOpened({ checkpoint }), [])
+  const openCheckpoint = useCallback((checkpoint: Checkpoint) => {
+    setOpened({ checkpoint })
+    // On a phone the map is above the list, out of view.
+    stage.current?.scrollIntoView({ block: 'nearest' })
+  }, [])
 
   return (
     <div className={`app${plan ? ' has-plan' : ''}${stale ? ' stale' : ''}`}>
@@ -98,6 +109,10 @@ export function App() {
           onSubmit={compare}
           onEdit={clearError}
         />
+        {/* Always on the page, because screen readers only announce a change in a known region. */}
+        <p className="visually-hidden" role="status">
+          {busy ? 'Comparing routes' : !error && plan?.explanation.headline}
+        </p>
         {error && !error.field && (
           <div className="notice problem" role="alert">
             <p>{error.message}</p>
@@ -111,9 +126,9 @@ export function App() {
           </div>
         )}
         {busy && (
-          <p className="notice" role="status">
-            Finding truck routes and checking the weather along each one. A long trip can take
-            about 10 seconds.
+          <p className="notice">
+            Finding truck routes and checking the weather along each one. A long trip can take about
+            10 seconds.
           </p>
         )}
         {shown && selectedId && (
@@ -134,28 +149,29 @@ export function App() {
           conditions before you drive.
         </footer>
       </main>
-      <div className="stage">
+      <div ref={stage} className="stage">
         <div className="map-area">
           <MapBoundary>
             <Suspense fallback={<p className="map-loading">Loading the map…</p>}>
-            <MapView
-              plan={plan}
-              heat={heat}
-              selectedId={selectedId}
-              layer={layer}
-              hour={hour}
-              opened={opened}
-              onSelect={setSelectedId}
-            />
+              <MapView
+                plan={plan}
+                heat={heat}
+                selectedId={selectedId}
+                layer={layer}
+                hour={hour}
+                opened={opened}
+                onSelect={setSelectedId}
+              />
             </Suspense>
           </MapBoundary>
-          {plan && <LayerPicker layer={layer} loading={!heat && !heatFailed} onLayer={setLayer} />}
+          {plan && <LayerPicker layer={layer} loading={!heat && !heatProblem} onLayer={setLayer} />}
         </div>
         {plan && selectedId && (
           <>
-            {heatFailed && (
+            {heatProblem && (
               <p className="notice problem" role="alert">
-                The heatmap did not load. The routes and their risk do not depend on it.{' '}
+                The heatmap did not load. {heatProblem} The routes and their risk do not depend on
+                it.{' '}
                 <button type="button" className="plain" onClick={() => loadHeat(plan)}>
                   Load the heatmap again
                 </button>
@@ -163,8 +179,8 @@ export function App() {
             )}
             {heat !== null && heat.missing_cells > 0 && (
               <p className="notice">
-                {heat.missing_cells} of {plan.corridor.cells.length} heatmap areas have no
-                forecast for some or all hours. They are left clear then, which does not mean Low risk.{' '}
+                {heat.missing_cells} of {plan.corridor.cells.length} heatmap areas have no forecast
+                for some or all hours. A clear part of the corridor does not mean Low risk.{' '}
                 <button type="button" className="plain" onClick={() => loadHeat(plan)}>
                   Load the heatmap again
                 </button>
@@ -182,4 +198,11 @@ export function App() {
       </div>
     </div>
   )
+}
+
+/** Only errors from the API have a message for the driver. Others are faults in this app. */
+function toApiError(problem: unknown): ApiError {
+  if (problem instanceof ApiError) return problem
+  console.error(problem)
+  return new ApiError('Something went wrong in the app. Reload the page and try again.')
 }

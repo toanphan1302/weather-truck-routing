@@ -5,12 +5,13 @@ from .risk import Risk
 
 
 def explain(ranked: list[RouteScore], best: RouteScore | None, names: dict[str, str]) -> dict:
-    """A headline, the rule that decided it, and what the driver gives up."""
+    """The verdict, a headline, the rule that decided it, and what the driver gives up."""
     if best is None:
         return _no_recommendation(ranked)
     return {
+        "status": "recommended",
         "headline": f"Recommended: {names[best.route_id]}",
-        "reason": _reason(best, ranked[1]) if len(ranked) > 1 else "It is the only route found.",
+        "reason": _reason(best, ranked) if len(ranked) > 1 else "It is the only route found.",
         "caution": _caution(best),
         "tradeoff": _tradeoff(best, ranked),
     }
@@ -18,7 +19,9 @@ def explain(ranked: list[RouteScore], best: RouteScore | None, names: dict[str, 
 
 def _no_recommendation(ranked: list[RouteScore]) -> dict:
     blocked = sum(score.blocked for score in ranked)
+    status = "unsure"
     if blocked == len(ranked):
+        status = "do_not_travel"
         headline = "Do not travel at this time"
         reason = (
             "Every route has a No Travel stretch at the time you would reach it. "
@@ -37,41 +40,58 @@ def _no_recommendation(ranked: list[RouteScore]) -> dict:
         if blocked:
             routes = "One route has" if blocked == 1 else f"{blocked} routes have"
             reason = f"{routes} a No Travel stretch. {reason}"
-    return {"headline": headline, "reason": reason, "caution": None, "tradeoff": None}
+    return {
+        "status": status,
+        "headline": headline,
+        "reason": reason,
+        "caution": None,
+        "tradeoff": None,
+    }
 
 
 def _caution(best: RouteScore) -> str | None:
     if best.unknown_miles == 0:
         return None
-    amount = _miles(best.unknown_miles).capitalize()
-    return f"{amount} of this route have no forecast. Check them before you go."
+    amount = _miles(best.unknown_miles)
+    return f"There is no forecast for {amount} of this route. Check the road before you go."
 
 
-def _reason(best: RouteScore, second: RouteScore) -> str:
+def _reason(best: RouteScore, ranked: list[RouteScore]) -> str:
     """Name the first rule on which the best route beats the next one.
 
     It compares with the next route only: a route ranked lower for a No Travel stretch or missing
     weather can still have the fewest Severe miles of all.
     """
+    second = ranked[1]
     known = "known " if best.unknown_miles or second.unknown_miles else ""
     if second.blocked:
         return f"It is the only route without a {known}No Travel stretch."
     if second.too_unknown:
+        only = (
+            "Of the routes without a No Travel stretch, it is the only one"
+            if any(score.blocked for score in ranked)
+            else "It is the only route"
+        )
         return (
-            "It is the only route with enough forecast to judge. The next one has no forecast "
+            f"{only} with enough forecast to judge. The next one has no forecast "
             f"for {_miles(second.unknown_miles)}."
         )
     for level in (Risk.SEVERE, Risk.HIGH):
-        ours, theirs = round(best.miles[level], 1), round(second.miles[level], 1)
+        ours, theirs = best.compared_miles(level), second.compared_miles(level)
         if ours != theirs:
+            less, more = _miles(ours), _miles(theirs)
+            if less == more:
+                less, more = f"{ours:,.1f} miles", f"{theirs:,.1f} miles"
             return (
                 f"It has fewer {known}{level.name.capitalize()} miles than the next best route: "
-                f"{_miles(ours)}, against {_miles(theirs)}."
+                f"{less}, against {more}."
             )
-    if round(best.average_risk, 3) != round(second.average_risk, 3):
+    ours, theirs = best.compared_average, second.compared_average
+    if ours != theirs:
+        digits = 3 if f"{ours:.2f}" == f"{theirs:.2f}" else 2
         return (
             f"The next best route has the same {known}Severe and High miles, but this one has the "
-            f"lower average risk: {best.average_risk:.2f}, against {second.average_risk:.2f}."
+            f"lower average risk: {ours:.{digits}f}, against {theirs:.{digits}f}."
         )
     return f"The {known}weather risk is the same as on the next best route, and this one is faster."
 
@@ -103,7 +123,12 @@ def _tradeoff(best: RouteScore, ranked: list[RouteScore]) -> str | None:
 
 
 def _miles(value: float) -> str:
-    return "none" if value == 0 else f"{value:,.0f} miles" if value >= 1 else "under 1 mile"
+    if value == 0:
+        return "none"
+    if value < 1:
+        return "under 1 mile"
+    amount = f"{value:,.0f}"
+    return "1 mile" if amount == "1" else f"{amount} miles"
 
 
 def format_duration(seconds: float) -> str:

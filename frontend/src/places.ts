@@ -1,9 +1,11 @@
 /** Address search with Photon, a free service built on OpenStreetMap. */
 
+import { withTimeout } from './abort'
 import { CITIES } from './cities'
 import type { Place } from './trip'
 
 const PHOTON_URL = 'https://photon.komoot.io/api/'
+/** Close to the limits in backend/trips/views.py, which checks every place again. */
 const US_BOX = '-125.5,24,-66,50'
 /** About 15 miles: closer than this, two results with one city name are the same city. */
 const SAME_CITY_DEG = 0.2
@@ -35,20 +37,27 @@ export async function searchPlaces(text: string, signal: AbortSignal): Promise<P
   query.append('osm_tag', '!waterway')
   query.append('osm_tag', '!natural')
   const response = await fetch(`${PHOTON_URL}?${query}`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(SEARCH_TIMEOUT_MS)]),
+    signal: withTimeout(signal, SEARCH_TIMEOUT_MS),
   })
   if (!response.ok) throw new Error(`Address search answered ${response.status}`)
   const body: { features: PhotonFeature[] } = await response.json()
   return toPlaces(body.features)
 }
 
-/** Listed cities with a word that starts with the typed text, so "lake" finds Salt Lake City. */
+/**
+ * Listed cities with a word that starts with the typed text, so "lake" finds Salt Lake City.
+ * The best match comes first: the exact name, then names that start with the text.
+ */
 export function matchCities(text: string): Place[] {
-  const start = text.trim().toLowerCase()
-  return CITIES.filter(({ name }) => {
-    const lower = name.toLowerCase()
-    return lower.startsWith(start) || lower.split(',')[0].includes(` ${start}`)
-  })
+  const typed = text.trim().toLowerCase()
+  const rank = ({ name }: Place) => {
+    const full = name.toLowerCase()
+    const city = full.split(',')[0]
+    if (full === typed || city === typed) return 0
+    if (full.startsWith(typed)) return 1
+    return city.includes(` ${typed}`) ? 2 : 3
+  }
+  return CITIES.filter((city) => rank(city) < 3).sort((a, b) => rank(a) - rank(b))
 }
 
 /** Listed cities first, then search results that are not one of those cities again. */
@@ -69,16 +78,10 @@ export function mergePlaces(cities: Place[], found: Place[]): Place[] {
   return [...cities, ...found.filter((place) => !isListed(place))]
 }
 
-/** The best match for text that was typed without choosing from the list: "chic" is Chicago. */
+/** The place for text that was typed without a choice: the first one the list shows. */
 export async function findPlace(text: string, signal: AbortSignal): Promise<Place | null> {
-  const typed = text.trim().toLowerCase()
-  if (!typed) return null
-  const names = CITIES.map((city) => ({ city, name: city.name.toLowerCase() }))
-  const { city } =
-    names.find(({ name }) => name === typed || name.split(',')[0] === typed) ??
-    names.find(({ name }) => name.startsWith(typed)) ??
-    {}
-  return city ?? (await searchPlaces(text, signal))[0] ?? null
+  if (!text.trim()) return null
+  return matchCities(text)[0] ?? (await searchPlaces(text, signal))[0] ?? null
 }
 
 /** Keep US results, and only the first of several with the same name. */

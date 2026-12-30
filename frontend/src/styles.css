@@ -5,7 +5,7 @@
   --field: #f3f5f6;
   --sign: #00694e;
   --problem: #a3231e;
-  font-family: 'Overpass Variable', 'Highway Gothic', Arial, sans-serif;
+  font-family: "Overpass Variable", "Highway Gothic", Arial, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   color: var(--ink);
@@ -46,7 +46,8 @@ button {
   cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: progress;
   opacity: 0.65;
 }
@@ -107,6 +108,16 @@ a {
   color: var(--soft-ink);
 }
 
+.map-note {
+  position: absolute;
+  right: 56px;
+  bottom: 8px;
+  max-width: 320px;
+  padding: 8px 12px;
+  font-size: 0.8125rem;
+  background: #fff;
+}
+
 /* Form */
 
 h1 {
@@ -154,7 +165,7 @@ h1 {
   color: #66747b;
 }
 
-.field input[aria-invalid='true'] {
+.field input[aria-invalid="true"] {
   border: 2px solid var(--problem);
 }
 
@@ -194,18 +205,27 @@ h1 {
   cursor: pointer;
 }
 
-.place ul {
+.place-menu {
   position: absolute;
   z-index: 5;
   top: 72px;
   right: 0;
   left: 0;
-  overflow-y: auto;
-  max-height: 260px;
   border: 1px solid #8b979d;
   border-radius: 4px;
   background: #fff;
   box-shadow: 0 6px 18px rgb(31 42 48 / 18%);
+}
+
+.place-menu ul {
+  overflow-y: auto;
+  max-height: 260px;
+}
+
+.place-menu .note {
+  margin: 0;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
 }
 
 .place li {
@@ -214,7 +234,7 @@ h1 {
 }
 
 .place li:hover,
-.place li[aria-selected='true'] {
+.place li[aria-selected="true"] {
   background: #dcebe6;
 }
 
@@ -362,7 +382,7 @@ footer {
   background: var(--sign);
 }
 
-.sign.stop {
+.sign.do_not_travel {
   background: var(--no_travel);
 }
 
@@ -617,7 +637,10 @@ footer {
 
 .map-area .maplibregl-popup-content {
   padding: 14px 16px 10px;
-  font: 0.875rem/1.4 'Overpass Variable', Arial, sans-serif;
+  font:
+    0.875rem / 1.4 "Overpass Variable",
+    Arial,
+    sans-serif;
   color: var(--ink);
 }
 
@@ -782,7 +805,7 @@ footer {
   position: absolute;
   inset: calc(50% - 1px) 0 auto;
   height: 2px;
-  content: '';
+  content: "";
   background: repeating-linear-gradient(90deg, #fff 0 10px, transparent 10px 22px);
 }
 

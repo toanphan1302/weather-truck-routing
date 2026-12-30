@@ -10,6 +10,7 @@ from trips.geo import METERS_PER_MILE, LatLon, distance_mi
 
 REAL_CLIENT = httpx.Client  # kept here because the tests replace httpx.Client
 HOUR = 3600
+DENVER, OMAHA = (39.74, -104.98), (41.26, -95.93)
 CALM = {"wind_speed_10m": 5, "wind_gusts_10m": 9, "rain": 0, "showers": 0, "snowfall": 0}
 
 

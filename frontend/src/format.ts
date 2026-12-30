@@ -12,8 +12,21 @@ export function formatMiles(miles: number): string {
   return `${Math.round(miles).toLocaleString('en-US')} mi`
 }
 
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+/** Creating a formatter is slow, and a long trip has hundreds of times to write. */
+function formatter(options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = JSON.stringify(options)
+  let found = formatters.get(key)
+  if (!found) {
+    found = new Intl.DateTimeFormat('en-US', options)
+    formatters.set(key, found)
+  }
+  return found
+}
+
 export function formatTime(epochSeconds: number, timeZone: string, withZone = false): string {
-  return new Intl.DateTimeFormat('en-US', {
+  return formatter({
     timeZone,
     weekday: 'short',
     month: 'short',
@@ -24,8 +37,19 @@ export function formatTime(epochSeconds: number, timeZone: string, withZone = fa
   }).format(epochSeconds * 1000)
 }
 
+/** For example "Sat 8:15 AM". */
+export function formatDayTime(epochSeconds: number, timeZone: string): string {
+  const options = { timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit' } as const
+  return formatter(options).format(epochSeconds * 1000)
+}
+
+/** For example "Sat 8 AM". */
+export function formatDayHour(epochSeconds: number, timeZone: string): string {
+  return formatter({ timeZone, weekday: 'short', hour: 'numeric' }).format(epochSeconds * 1000)
+}
+
 export function zoneName(epochSeconds: number, timeZone: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
+  const parts = formatter({ timeZone, timeZoneName: 'short' })
   return (
     parts.formatToParts(epochSeconds * 1000).find((part) => part.type === 'timeZoneName')?.value ??
     timeZone

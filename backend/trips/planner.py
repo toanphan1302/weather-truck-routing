@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 from itertools import chain, count
-from math import cos, radians
+from math import ceil, cos, radians
 
 import httpx
 
@@ -11,7 +11,7 @@ from .alternatives import find_routes, route_names, sample
 from .cities import nearest_city
 from .explain import explain
 from .geo import MILES_PER_DEGREE, LatLon, distance_mi, simplify
-from .ranking import rank, recommend, score_route
+from .ranking import RouteScore, rank, recommend, score_route
 from .risk import Assessment, Conditions, Risk, assess
 from .services.routing import Route
 from .services.weather import (
@@ -28,6 +28,7 @@ MAX_CORRIDOR_CELLS = 150
 CELL_SIZES_DEG = (0.15, 0.2, 0.25, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.25)
 LINE_TOLERANCE_DEG = 0.001  # about 100 metres, too small to see at trip scale
 HEATMAP_HOURS = 48
+HOUR = 3600
 
 
 @dataclass(frozen=True)
@@ -58,68 +59,82 @@ class Checkpoint:
         return self.end_mi - self.start_mi
 
 
+@dataclass(frozen=True)
+class PlannedRoute:
+    id: str
+    name: str
+    route: Route
+    checkpoints: list[Checkpoint]
+    score: RouteScore
+
+
 def plan_trip(client: httpx.Client, trip: TripRequest) -> tuple[dict, bool]:
     """The planned trip, and whether every route search and forecast was answered."""
     found = find_routes(client, trip.origin, trip.destination, trip.departure, trip.load_lb)
-    routes = found.routes
     departure = trip.departure.timestamp()
 
-    marks = [checkpoint_miles(route.length_mi, trip.interval_mi) for route in routes]
-    spots = [[route.position(mile) for mile in miles] for route, miles in zip(routes, marks)]
-    all_spots = [spot for route_spots in spots for spot in route_spots]
-    grid_deg = shared_grid(all_spots)
+    # Every route shares one set of forecasts, so its places are needed first.
+    marks = [checkpoint_miles(route.length_mi, trip.interval_mi) for route in found.routes]
+    spots = [route.position(mile) for route, miles in zip(found.routes, marks) for mile in miles]
+    grid_deg = shared_grid(spots)
     forecasts = fetch_forecasts(
         client,
-        [grid_cell(spot, grid_deg) for spot in all_spots],
+        [grid_cell(spot, grid_deg) for spot in spots],
         departure,
-        departure + max(route.duration_s for route in routes),
+        departure + max(route.duration_s for route in found.routes),
     )
 
-    ids = [str(i + 1) for i in range(len(routes))]
-    names = dict(zip(ids, route_names(routes)))
-    checkpoints = {
-        id_: _checkpoints(route, miles, route_spots, forecasts, grid_deg, trip, departure)
-        for id_, route, miles, route_spots in zip(ids, routes, marks, spots)
-    }
-    scores = [
-        score_route(id_, [(c.level, c.length_mi) for c in checkpoints[id_]], route.duration_s)
-        for id_, route in zip(ids, routes)
-    ]
+    planned = {}
+    names = route_names(found.routes)
+    for number, (route, miles, name) in enumerate(zip(found.routes, marks, names), start=1):
+        checkpoints = _checkpoints(route, miles, forecasts, grid_deg, trip.load_lb, departure)
+        segments = [(c.level, c.length_mi) for c in checkpoints]
+        score = score_route(str(number), segments, route.duration_s)
+        planned[score.route_id] = PlannedRoute(score.route_id, name, route, checkpoints, score)
+
+    scores = [plan.score for plan in planned.values()]
     ranked = rank(scores)
     best = recommend(scores)
-    cells, cell_size = corridor_cells(routes)
-    complete = found.complete and not any(score.unknown_miles for score in scores)
+    cells, cell_size = corridor_cells(found.routes)
+    # A neighbour's forecast is a stand-in, so asking again could give a better answer.
+    exact = all(
+        c.weather.conditions and c.weather.estimated_from_mi is None
+        for plan in planned.values()
+        for c in plan.checkpoints
+    )
 
     data = {
         "departure": departure,
         "load_lb": trip.load_lb,
         "interval_mi": trip.interval_mi,
         "forecast_grid_mi": round(grid_deg * MILES_PER_DEGREE),
+        "heatmap_hours": HEATMAP_HOURS,
         "notices": found.notices,
         "recommended_id": best.route_id if best else None,
-        "explanation": explain(ranked, best, names),
-        "routes": [
-            {
-                "id": score.route_id,
-                "name": names[score.route_id],
-                "provider": route.provider,
-                "via": route.via,
-                "distance_mi": round(route.length_mi, 1),
-                "duration_s": round(route.duration_s),
-                "average_risk": round(score.average_risk, 2) if score.has_forecast else None,
-                "miles_by_level": {
-                    **{level.name.lower(): round(miles, 1) for level, miles in score.miles.items()},
-                    "unknown": round(score.unknown_miles, 1),
-                },
-                "checkpoints": [_checkpoint_json(route, c) for c in checkpoints[score.route_id]],
-            }
-            # The driver reads this list from top to bottom, so the best route comes first.
-            for score in ranked
-            for route in [routes[ids.index(score.route_id)]]
-        ],
+        "explanation": explain(ranked, best, {id_: plan.name for id_, plan in planned.items()}),
+        # The driver reads this list from top to bottom, so the best route comes first.
+        "routes": [_route_json(planned[score.route_id]) for score in ranked],
         "corridor": {"cells": cells, "cell_size_deg": cell_size, "width_mi": CORRIDOR_MI},
     }
-    return data, complete
+    return data, found.complete and exact
+
+
+def _route_json(plan: PlannedRoute) -> dict:
+    route, score = plan.route, plan.score
+    return {
+        "id": plan.id,
+        "name": plan.name,
+        "provider": route.provider,
+        "via": route.via,
+        "distance_mi": round(route.length_mi, 1),
+        "duration_s": round(route.duration_s),
+        "average_risk": round(score.average_risk, 2) if score.has_forecast else None,
+        "miles_by_level": {
+            **{level_name(level): round(miles, 1) for level, miles in score.miles.items()},
+            "unknown": round(score.unknown_miles, 1),
+        },
+        "checkpoints": [_checkpoint_json(route, c) for c in plan.checkpoints],
+    }
 
 
 def checkpoint_miles(length_mi: float, interval_mi: float) -> list[float]:
@@ -134,19 +149,19 @@ def checkpoint_miles(length_mi: float, interval_mi: float) -> list[float]:
 def _checkpoints(
     route: Route,
     miles: list[float],
-    spots: list[LatLon],
     forecasts: Forecasts,
     grid_deg: float,
-    trip: TripRequest,
+    load_lb: float,
     departure: float,
 ) -> list[Checkpoint]:
     # A checkpoint stands for the road halfway to each neighbour.
     edges = [0.0, *((a + b) / 2 for a, b in zip(miles, miles[1:])), miles[-1]]
     result = []
-    for i, (mile, spot) in enumerate(zip(miles, spots)):
+    for i, mile in enumerate(miles):
+        spot = route.position(mile)
         eta = departure + route.seconds_at(mile)
         weather = weather_at(forecasts, spot, eta, grid_deg)
-        assessment = assess(weather.conditions, trip.load_lb) if weather.conditions else None
+        assessment = assess(weather.conditions, load_lb) if weather.conditions else None
         result.append(Checkpoint(mile, spot, eta, edges[i], edges[i + 1], weather, assessment))
     return result
 
@@ -229,25 +244,30 @@ def heatmap(client: httpx.Client, cells: list[LatLon], departure: float, load_lb
     """Hourly weather and risk for each cell, for 48 hours after departure.
 
     Every list is ordered by hour, then by cell. None means there is no forecast.
+    The frames are on clock hours, like the forecast. A frame holds the wind on the hour, and the
+    rain, snow and risk of the hour that follows, with the wind in the middle of it.
     """
-    forecasts = fetch_forecasts(client, cells, departure, departure + HEATMAP_HOURS * 3600)
+    first = int(departure // HOUR) * HOUR
+    last = ceil(departure / HOUR) * HOUR + HEATMAP_HOURS * HOUR
+    forecasts = fetch_forecasts(client, cells, first, last)
     layers = {"risk": [], "wind": [], "rain": [], "snow": []}
-    for hour in range(HEATMAP_HOURS + 1):
+    for time in range(first, last + 1, HOUR):
         frame = {name: [] for name in layers}
         for cell in cells:
             forecast = forecasts.get(cell)
-            conditions = forecast.at(departure + hour * 3600) if forecast else None
-            assessment = assess(conditions, load_lb) if conditions else None
+            wind = forecast.at(time).wind_mph if forecast else None
+            middle = forecast.at(time + HOUR / 2) if forecast else None
+            assessment = assess(middle, load_lb) if middle else None
             if assessment is None:
                 for values in frame.values():
                     values.append(None)
                 continue
             frame["risk"].append(int(assessment.level))
-            frame["wind"].append(conditions.wind_mph)
-            frame["rain"].append(conditions.rain_in_hr)
-            frame["snow"].append(conditions.snow_in_hr)
+            frame["wind"].append(wind)
+            frame["rain"].append(middle.rain_in_hr)
+            frame["snow"].append(middle.snow_in_hr)
         for name, values in frame.items():
             layers[name].append(values)
     # A place counts as missing when even one of its hours has no forecast.
     missing = sum(None in hours for hours in zip(*layers["risk"], strict=True))
-    return {"hours": HEATMAP_HOURS, "missing_cells": missing, "layers": layers}
+    return {"first_hour": first, "missing_cells": missing, "layers": layers}

@@ -1,8 +1,11 @@
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
 import httpx
 import pytest
 from django.core.cache import caches
 
-from .fakes import FakeWorld
+from .fakes import DENVER, OMAHA, FakeWorld
 
 
 @pytest.fixture(autouse=True)
@@ -15,3 +18,25 @@ def world(monkeypatch, settings) -> FakeWorld:
     fake = FakeWorld()
     monkeypatch.setattr(httpx, "Client", fake.client)
     return fake
+
+
+@pytest.fixture
+def departure():
+    return (datetime.now(UTC) + timedelta(hours=5)).replace(minute=0, second=0, microsecond=0)
+
+
+@pytest.fixture
+def ask(client, departure):
+    def send(**changes):
+        # Denver is 7 hours behind UTC in winter and 6 in summer.
+        local = departure.astimezone(ZoneInfo("America/Denver"))
+        query = {
+            "origin": "{},{}".format(*DENVER),
+            "destination": "{},{}".format(*OMAHA),
+            "departure": local.strftime("%Y-%m-%dT%H:%M"),
+            "load_lb": 20_000,
+            "interval_mi": 25,
+        }
+        return client.get("/api/plan", {**query, **changes})
+
+    return send

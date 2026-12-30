@@ -10,7 +10,7 @@ import httpx
 from django.conf import settings
 
 from ..geo import METERS_PER_MILE, LatLon, distance_mi, interpolate
-from .errors import NoRouteError, ServiceError
+from .errors import NoRouteError, ServiceError, ServiceSetupError
 
 EMPTY_TRUCK_LB = 35_000
 KG_PER_LB = 0.45359237
@@ -22,6 +22,10 @@ VALHALLA_URL = "https://valhalla1.openstreetmap.de/route"
 # The host stops a request after 60 seconds. These leave time for the backup and the weather.
 TOMTOM_TIMEOUT_S = 10
 VALHALLA_TIMEOUT_S = 15
+# Valhalla codes for "no truck route": separate road networks, no road near a place, no path.
+VALHALLA_NO_ROUTE = (170, 171, 442)
+# What reading an answer raises when the answer does not have the expected shape.
+BAD_ANSWER = (ValueError, KeyError, IndexError, TypeError, AttributeError)
 
 
 @dataclass(frozen=True)
@@ -66,20 +70,28 @@ def build_route(
     provider: str,
     via: str | None = None,
 ) -> Route:
-    """Give every point a distance and time from sparse (point index, miles, seconds) marks."""
+    """Give every point a distance and time from sparse (point index, miles, seconds) marks.
+
+    Raises ValueError when they do not describe a real drive.
+    """
+    if len(points) < 2 or not progress:
+        raise ValueError("a route needs a line and its progress")
     walked = [0.0]
     for previous, current in zip(points, points[1:]):
         walked.append(walked[-1] + distance_mi(previous, current))
     marks = [walked[index] for index, _, _ in progress]
     mark_miles = [miles for _, miles, _ in progress]
     mark_seconds = [seconds for _, _, seconds in progress]
-    return Route(
+    route = Route(
         points=points,
         miles=[interpolate(w, marks, mark_miles) for w in walked],
         seconds=[interpolate(w, marks, mark_seconds) for w in walked],
         provider=provider,
         via=via,
     )
+    if not (route.length_mi > 0 and route.duration_s > 0):
+        raise ValueError("a route needs a length and a driving time")
+    return route
 
 
 def tomtom_routes(
@@ -90,7 +102,7 @@ def tomtom_routes(
     via: str | None = None,
 ) -> list[Route]:
     if not settings.TOMTOM_API_KEY:
-        raise ServiceError("TomTom: no key is set")
+        raise ServiceSetupError("TomTom: no key is set")
     params = {
         "key": settings.TOMTOM_API_KEY,
         "travelMode": "truck",
@@ -119,12 +131,17 @@ def tomtom_routes(
         code in response.text for code in ("NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE")
     ):
         raise NoRouteError
+    if response.status_code in (401, 403):
+        raise ServiceSetupError(f"TomTom: HTTP {response.status_code}, so it refused the key")
     if response.status_code != 200:
         raise ServiceError(f"TomTom: HTTP {response.status_code}")
     try:
-        return [_parse_tomtom(route, via) for route in response.json()["routes"]]
-    except (ValueError, KeyError, IndexError):
+        routes = [_parse_tomtom(route, via) for route in response.json()["routes"]]
+    except BAD_ANSWER:
         raise ServiceError("TomTom: unexpected answer") from None
+    if not routes:
+        raise ServiceError("TomTom: an answer without routes")
+    return routes
 
 
 def _parse_tomtom(route: dict, via: str | None) -> Route:
@@ -140,9 +157,11 @@ def _parse_tomtom(route: dict, via: str | None) -> Route:
     return build_route(points, progress, "TomTom", via)
 
 
-def valhalla_routes(client: httpx.Client, stops: Sequence[LatLon], load_lb: float) -> list[Route]:
+def valhalla_routes(
+    client: httpx.Client, origin: LatLon, destination: LatLon, load_lb: float
+) -> list[Route]:
     query = {
-        "locations": [{"lat": lat, "lon": lon} for lat, lon in stops],
+        "locations": [{"lat": lat, "lon": lon} for lat, lon in (origin, destination)],
         "costing": "truck",
         "costing_options": {
             "truck": {
@@ -161,14 +180,14 @@ def valhalla_routes(client: httpx.Client, stops: Sequence[LatLon], load_lb: floa
         raise ServiceError(f"Valhalla: {type(error).__name__}") from None
     try:
         body = response.json()
-        # 442 means there is no path. Other errors are limits or faults of the server.
-        if body.get("error_code") == 442:
+        # Other errors are limits or faults of the server.
+        if body.get("error_code") in VALHALLA_NO_ROUTE:
             raise NoRouteError
         if response.status_code != 200:
             raise ServiceError(f"Valhalla: HTTP {response.status_code}")
         trips = [body["trip"], *(alternate["trip"] for alternate in body.get("alternates", []))]
         return [_parse_valhalla(trip) for trip in trips]
-    except (ValueError, KeyError, IndexError):
+    except BAD_ANSWER:
         raise ServiceError("Valhalla: unexpected answer") from None
 
 

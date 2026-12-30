@@ -1,0 +1,1938 @@
+{
+  "departure": 1798646400.0,
+  "load_lb": 20000.0,
+  "interval_mi": 50,
+  "forecast_grid_mi": 7,
+  "heatmap_hours": 48,
+  "notices": [],
+  "recommended_id": "1",
+  "explanation": {
+    "status": "recommended",
+    "headline": "Recommended: Through Kearney and Grand Island",
+    "reason": "The weather risk is the same as on the next best route, and this one is faster.",
+    "caution": null,
+    "tradeoff": null
+  },
+  "routes": [
+    {
+      "id": "1",
+      "name": "Through Kearney and Grand Island",
+      "provider": "TomTom",
+      "via": null,
+      "distance_mi": 486.9,
+      "duration_s": 35059,
+      "average_risk": 0.0,
+      "miles_by_level": {
+        "low": 486.9,
+        "moderate": 0.0,
+        "high": 0.0,
+        "severe": 0.0,
+        "no_travel": 0.0,
+        "unknown": 0.0
+      },
+      "checkpoints": [
+        {
+          "mile": 0.0,
+          "location": [
+            -104.98,
+            39.74
+          ],
+          "near": "Denver, CO",
+          "eta": 1798646400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 0.0,
+          "end_mi": 25.0,
+          "line": [
+            [
+              -104.98,
+              39.74
+            ],
+            [
+              -104.52005,
+              39.81725
+            ]
+          ]
+        },
+        {
+          "mile": 50.0,
+          "location": [
+            -104.0596,
+            39.89459
+          ],
+          "near": null,
+          "eta": 1798650000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 25.0,
+          "end_mi": 75.0,
+          "line": [
+            [
+              -104.52005,
+              39.81725
+            ],
+            [
+              -103.59866,
+              39.972
+            ]
+          ]
+        },
+        {
+          "mile": 100.0,
+          "location": [
+            -103.13722,
+            40.04951
+          ],
+          "near": null,
+          "eta": 1798653600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 75.0,
+          "end_mi": 125.0,
+          "line": [
+            [
+              -103.59866,
+              39.972
+            ],
+            [
+              -102.67528,
+              40.12709
+            ]
+          ]
+        },
+        {
+          "mile": 150.0,
+          "location": [
+            -102.21284,
+            40.20476
+          ],
+          "near": null,
+          "eta": 1798657200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 125.0,
+          "end_mi": 175.0,
+          "line": [
+            [
+              -102.67528,
+              40.12709
+            ],
+            [
+              -101.74989,
+              40.28252
+            ]
+          ]
+        },
+        {
+          "mile": 200.0,
+          "location": [
+            -101.28643,
+            40.36036
+          ],
+          "near": null,
+          "eta": 1798660800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 175.0,
+          "end_mi": 225.0,
+          "line": [
+            [
+              -101.74989,
+              40.28252
+            ],
+            [
+              -100.82246,
+              40.43828
+            ]
+          ]
+        },
+        {
+          "mile": 250.0,
+          "location": [
+            -100.35797,
+            40.5163
+          ],
+          "near": null,
+          "eta": 1798664400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 225.0,
+          "end_mi": 275.0,
+          "line": [
+            [
+              -100.82246,
+              40.43828
+            ],
+            [
+              -99.89297,
+              40.5944
+            ]
+          ]
+        },
+        {
+          "mile": 300.0,
+          "location": [
+            -99.42746,
+            40.67258
+          ],
+          "near": "Kearney, NE",
+          "eta": 1798668000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 275.0,
+          "end_mi": 325.0,
+          "line": [
+            [
+              -99.89297,
+              40.5944
+            ],
+            [
+              -98.96142,
+              40.75086
+            ]
+          ]
+        },
+        {
+          "mile": 350.0,
+          "location": [
+            -98.49486,
+            40.82922
+          ],
+          "near": "Grand Island, NE",
+          "eta": 1798671600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 325.0,
+          "end_mi": 375.0,
+          "line": [
+            [
+              -98.96142,
+              40.75086
+            ],
+            [
+              -98.02777,
+              40.90767
+            ]
+          ]
+        },
+        {
+          "mile": 400.0,
+          "location": [
+            -97.56015,
+            40.98621
+          ],
+          "near": "Columbus, NE",
+          "eta": 1798675200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 375.0,
+          "end_mi": 425.0,
+          "line": [
+            [
+              -98.02777,
+              40.90767
+            ],
+            [
+              -97.09201,
+              41.06483
+            ]
+          ]
+        },
+        {
+          "mile": 450.0,
+          "location": [
+            -96.62332,
+            41.14355
+          ],
+          "near": "Fremont, NE",
+          "eta": 1798678800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 425.0,
+          "end_mi": 468.5,
+          "line": [
+            [
+              -97.09201,
+              41.06483
+            ],
+            [
+              -96.27681,
+              41.20175
+            ]
+          ]
+        },
+        {
+          "mile": 486.9,
+          "location": [
+            -95.93,
+            41.26
+          ],
+          "near": "Omaha, NE",
+          "eta": 1798681459,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5.0,
+            "gust_mph": 9.0,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 468.5,
+          "end_mi": 486.9,
+          "line": [
+            [
+              -96.27681,
+              41.20175
+            ],
+            [
+              -95.93,
+              41.26
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "name": "Through Columbus",
+      "provider": "TomTom",
+      "via": null,
+      "distance_mi": 506.3,
+      "duration_s": 36453,
+      "average_risk": 0.0,
+      "miles_by_level": {
+        "low": 506.3,
+        "moderate": 0.0,
+        "high": 0.0,
+        "severe": 0.0,
+        "no_travel": 0.0,
+        "unknown": 0.0
+      },
+      "checkpoints": [
+        {
+          "mile": 0.0,
+          "location": [
+            -104.98,
+            39.74
+          ],
+          "near": "Denver, CO",
+          "eta": 1798646400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 0.0,
+          "end_mi": 25.0,
+          "line": [
+            [
+              -104.98,
+              39.74
+            ],
+            [
+              -104.799,
+              39.8488
+            ],
+            [
+              -104.60669,
+              39.96085
+            ]
+          ]
+        },
+        {
+          "mile": 50.0,
+          "location": [
+            -104.22388,
+            40.17318
+          ],
+          "near": null,
+          "eta": 1798650000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 25.0,
+          "end_mi": 75.0,
+          "line": [
+            [
+              -104.60669,
+              39.96085
+            ],
+            [
+              -104.437,
+              40.0568
+            ],
+            [
+              -104.256,
+              40.156
+            ],
+            [
+              -104.075,
+              40.252
+            ],
+            [
+              -103.83128,
+              40.37613
+            ]
+          ]
+        },
+        {
+          "mile": 100.0,
+          "location": [
+            -103.42861,
+            40.56867
+          ],
+          "near": null,
+          "eta": 1798653600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 75.0,
+          "end_mi": 125.0,
+          "line": [
+            [
+              -103.83128,
+              40.37613
+            ],
+            [
+              -103.6225,
+              40.478
+            ],
+            [
+              -103.4415,
+              40.5628
+            ],
+            [
+              -103.2605,
+              40.6444
+            ],
+            [
+              -103.0156,
+              40.74963
+            ]
+          ]
+        },
+        {
+          "mile": 150.0,
+          "location": [
+            -102.59225,
+            40.91786
+          ],
+          "near": null,
+          "eta": 1798657200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 125.0,
+          "end_mi": 175.0,
+          "line": [
+            [
+              -103.0156,
+              40.74963
+            ],
+            [
+              -102.808,
+              40.8344
+            ],
+            [
+              -102.627,
+              40.9048
+            ],
+            [
+              -102.3555,
+              41.0044
+            ],
+            [
+              -102.15862,
+              41.07206
+            ]
+          ]
+        },
+        {
+          "mile": 200.0,
+          "location": [
+            -101.71494,
+            41.21083
+          ],
+          "near": null,
+          "eta": 1798660800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 175.0,
+          "end_mi": 225.0,
+          "line": [
+            [
+              -102.15862,
+              41.07206
+            ],
+            [
+              -101.903,
+              41.1544
+            ],
+            [
+              -101.722,
+              41.2088
+            ],
+            [
+              -101.4505,
+              41.2844
+            ],
+            [
+              -101.2617,
+              41.3327
+            ]
+          ]
+        },
+        {
+          "mile": 250.0,
+          "location": [
+            -100.79968,
+            41.43625
+          ],
+          "near": "North Platte, NE",
+          "eta": 1798664400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 225.0,
+          "end_mi": 275.0,
+          "line": [
+            [
+              -101.2617,
+              41.3327
+            ],
+            [
+              -100.998,
+              41.3944
+            ],
+            [
+              -100.817,
+              41.4328
+            ],
+            [
+              -100.5455,
+              41.4844
+            ],
+            [
+              -100.32995,
+              41.52014
+            ]
+          ]
+        },
+        {
+          "mile": 300.0,
+          "location": [
+            -99.85393,
+            41.58322
+          ],
+          "near": null,
+          "eta": 1798668000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 275.0,
+          "end_mi": 325.0,
+          "line": [
+            [
+              -100.32995,
+              41.52014
+            ],
+            [
+              -100.093,
+              41.5544
+            ],
+            [
+              -99.8215,
+              41.5868
+            ],
+            [
+              -99.6405,
+              41.6044
+            ],
+            [
+              -99.37327,
+              41.62452
+            ]
+          ]
+        },
+        {
+          "mile": 350.0,
+          "location": [
+            -98.88988,
+            41.64315
+          ],
+          "near": null,
+          "eta": 1798671600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 325.0,
+          "end_mi": 375.0,
+          "line": [
+            [
+              -99.37327,
+              41.62452
+            ],
+            [
+              -99.188,
+              41.6344
+            ],
+            [
+              -98.9165,
+              41.6428
+            ],
+            [
+              -98.645,
+              41.644
+            ],
+            [
+              -98.40582,
+              41.639
+            ]
+          ]
+        },
+        {
+          "mile": 400.0,
+          "location": [
+            -97.92317,
+            41.61216
+          ],
+          "near": "Columbus, NE",
+          "eta": 1798675200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 375.0,
+          "end_mi": 425.0,
+          "line": [
+            [
+              -98.40582,
+              41.639
+            ],
+            [
+              -98.1925,
+              41.63
+            ],
+            [
+              -97.921,
+              41.612
+            ],
+            [
+              -97.6495,
+              41.5868
+            ],
+            [
+              -97.44399,
+              41.56286
+            ]
+          ]
+        },
+        {
+          "mile": 450.0,
+          "location": [
+            -96.97008,
+            41.49208
+          ],
+          "near": "Columbus, NE",
+          "eta": 1798678800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 425.0,
+          "end_mi": 475.0,
+          "line": [
+            [
+              -97.44399,
+              41.56286
+            ],
+            [
+              -97.197,
+              41.5288
+            ],
+            [
+              -97.016,
+              41.5
+            ],
+            [
+              -96.7445,
+              41.4508
+            ],
+            [
+              -96.50301,
+              41.4009
+            ]
+          ]
+        },
+        {
+          "mile": 500.0,
+          "location": [
+            -96.04406,
+            41.29054
+          ],
+          "near": "Omaha, NE",
+          "eta": 1798682400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 475.0,
+          "end_mi": 503.1,
+          "line": [
+            [
+              -96.50301,
+              41.4009
+            ],
+            [
+              -96.3825,
+              41.374
+            ],
+            [
+              -96.2015,
+              41.3308
+            ],
+            [
+              -95.98698,
+              41.27536
+            ]
+          ]
+        },
+        {
+          "mile": 506.3,
+          "location": [
+            -95.93,
+            41.26
+          ],
+          "near": "Omaha, NE",
+          "eta": 1798682853,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5.0,
+            "gust_mph": 9.0,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 503.1,
+          "end_mi": 506.3,
+          "line": [
+            [
+              -95.98698,
+              41.27536
+            ],
+            [
+              -95.93,
+              41.26
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "3",
+      "name": "Through Norfolk",
+      "provider": "TomTom",
+      "via": null,
+      "distance_mi": 566.2,
+      "duration_s": 40763,
+      "average_risk": 0.0,
+      "miles_by_level": {
+        "low": 566.2,
+        "moderate": 0.0,
+        "high": 0.0,
+        "severe": 0.0,
+        "no_travel": 0.0,
+        "unknown": 0.0
+      },
+      "checkpoints": [
+        {
+          "mile": 0.0,
+          "location": [
+            -104.98,
+            39.74
+          ],
+          "near": "Denver, CO",
+          "eta": 1798646400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 0.0,
+          "end_mi": 25.0,
+          "line": [
+            [
+              -104.98,
+              39.74
+            ],
+            [
+              -104.799,
+              39.9272
+            ],
+            [
+              -104.69724,
+              40.02955
+            ]
+          ]
+        },
+        {
+          "mile": 50.0,
+          "location": [
+            -104.40379,
+            40.31351
+          ],
+          "near": null,
+          "eta": 1798650000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 25.0,
+          "end_mi": 75.0,
+          "line": [
+            [
+              -104.69724,
+              40.02955
+            ],
+            [
+              -104.5275,
+              40.196
+            ],
+            [
+              -104.437,
+              40.2824
+            ],
+            [
+              -104.256,
+              40.4504
+            ],
+            [
+              -104.09872,
+              40.59103
+            ]
+          ]
+        },
+        {
+          "mile": 100.0,
+          "location": [
+            -103.78074,
+            40.86091
+          ],
+          "near": null,
+          "eta": 1798653600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 75.0,
+          "end_mi": 125.0,
+          "line": [
+            [
+              -104.09872,
+              40.59103
+            ],
+            [
+              -103.9845,
+              40.6904
+            ],
+            [
+              -103.8035,
+              40.8424
+            ],
+            [
+              -103.6225,
+              40.988
+            ],
+            [
+              -103.44862,
+              41.12179
+            ]
+          ]
+        },
+        {
+          "mile": 150.0,
+          "location": [
+            -103.10073,
+            41.37176
+          ],
+          "near": null,
+          "eta": 1798657200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 125.0,
+          "end_mi": 175.0,
+          "line": [
+            [
+              -103.44862,
+              41.12179
+            ],
+            [
+              -103.2605,
+              41.26
+            ],
+            [
+              -103.0795,
+              41.3864
+            ],
+            [
+              -102.8985,
+              41.5064
+            ],
+            [
+              -102.73575,
+              41.60871
+            ]
+          ]
+        },
+        {
+          "mile": 200.0,
+          "location": [
+            -102.35211,
+            41.8298
+          ],
+          "near": null,
+          "eta": 1798660800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 175.0,
+          "end_mi": 225.0,
+          "line": [
+            [
+              -102.73575,
+              41.60871
+            ],
+            [
+              -102.5365,
+              41.7272
+            ],
+            [
+              -102.3555,
+              41.828
+            ],
+            [
+              -102.1745,
+              41.9224
+            ],
+            [
+              -102.084,
+              41.9672
+            ],
+            [
+              -101.9482,
+              42.03122
+            ]
+          ]
+        },
+        {
+          "mile": 250.0,
+          "location": [
+            -101.52343,
+            42.20892
+          ],
+          "near": null,
+          "eta": 1798664400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 225.0,
+          "end_mi": 275.0,
+          "line": [
+            [
+              -101.9482,
+              42.03122
+            ],
+            [
+              -101.8125,
+              42.092
+            ],
+            [
+              -101.722,
+              42.1304
+            ],
+            [
+              -101.541,
+              42.2024
+            ],
+            [
+              -101.36,
+              42.268
+            ],
+            [
+              -101.2695,
+              42.2984
+            ],
+            [
+              -101.07767,
+              42.35746
+            ]
+          ]
+        },
+        {
+          "mile": 300.0,
+          "location": [
+            -100.61256,
+            42.47096
+          ],
+          "near": null,
+          "eta": 1798668000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 275.0,
+          "end_mi": 325.0,
+          "line": [
+            [
+              -101.07767,
+              42.35746
+            ],
+            [
+              -100.9075,
+              42.404
+            ],
+            [
+              -100.817,
+              42.4264
+            ],
+            [
+              -100.636,
+              42.4664
+            ],
+            [
+              -100.5455,
+              42.484
+            ],
+            [
+              -100.3645,
+              42.5144
+            ],
+            [
+              -100.274,
+              42.5272
+            ],
+            [
+              -100.13211,
+              42.54385
+            ]
+          ]
+        },
+        {
+          "mile": 350.0,
+          "location": [
+            -99.6427,
+            42.57196
+          ],
+          "near": null,
+          "eta": 1798671600,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 325.0,
+          "end_mi": 375.0,
+          "line": [
+            [
+              -100.13211,
+              42.54385
+            ],
+            [
+              -100.0025,
+              42.556
+            ],
+            [
+              -99.912,
+              42.5624
+            ],
+            [
+              -99.731,
+              42.5704
+            ],
+            [
+              -99.6405,
+              42.572
+            ],
+            [
+              -99.55,
+              42.572
+            ],
+            [
+              -99.369,
+              42.5672
+            ],
+            [
+              -99.2785,
+              42.5624
+            ],
+            [
+              -99.15245,
+              42.55286
+            ]
+          ]
+        },
+        {
+          "mile": 400.0,
+          "location": [
+            -98.6697,
+            42.48837
+          ],
+          "near": null,
+          "eta": 1798675200,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 375.0,
+          "end_mi": 425.0,
+          "line": [
+            [
+              -99.15245,
+              42.55286
+            ],
+            [
+              -99.007,
+              42.5384
+            ],
+            [
+              -98.9165,
+              42.5272
+            ],
+            [
+              -98.826,
+              42.5144
+            ],
+            [
+              -98.645,
+              42.484
+            ],
+            [
+              -98.464,
+              42.4472
+            ],
+            [
+              -98.3735,
+              42.4264
+            ],
+            [
+              -98.20123,
+              42.38232
+            ]
+          ]
+        },
+        {
+          "mile": 450.0,
+          "location": [
+            -97.75154,
+            42.24008
+          ],
+          "near": "Norfolk, NE",
+          "eta": 1798678800,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 425.0,
+          "end_mi": 475.0,
+          "line": [
+            [
+              -98.20123,
+              42.38232
+            ],
+            [
+              -98.0115,
+              42.3272
+            ],
+            [
+              -97.8305,
+              42.268
+            ],
+            [
+              -97.74,
+              42.236
+            ],
+            [
+              -97.559,
+              42.1672
+            ],
+            [
+              -97.4685,
+              42.1304
+            ],
+            [
+              -97.32269,
+              42.06755
+            ]
+          ]
+        },
+        {
+          "mile": 500.0,
+          "location": [
+            -96.91481,
+            41.87033
+          ],
+          "near": "Norfolk, NE",
+          "eta": 1798682400,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 475.0,
+          "end_mi": 525.0,
+          "line": [
+            [
+              -97.32269,
+              42.06755
+            ],
+            [
+              -97.197,
+              42.0104
+            ],
+            [
+              -97.1065,
+              41.9672
+            ],
+            [
+              -96.9255,
+              41.876
+            ],
+            [
+              -96.7445,
+              41.7784
+            ],
+            [
+              -96.654,
+              41.7272
+            ],
+            [
+              -96.5274,
+              41.6527
+            ]
+          ]
+        },
+        {
+          "mile": 550.0,
+          "location": [
+            -96.15891,
+            41.41859
+          ],
+          "near": "Omaha, NE",
+          "eta": 1798686000,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5,
+            "gust_mph": 9,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 525.0,
+          "end_mi": 558.1,
+          "line": [
+            [
+              -96.5274,
+              41.6527
+            ],
+            [
+              -96.3825,
+              41.564
+            ],
+            [
+              -96.292,
+              41.5064
+            ],
+            [
+              -96.2015,
+              41.4472
+            ],
+            [
+              -96.04361,
+              41.33993
+            ]
+          ]
+        },
+        {
+          "mile": 566.2,
+          "location": [
+            -95.93,
+            41.26
+          ],
+          "near": "Omaha, NE",
+          "eta": 1798687163,
+          "level": "low",
+          "causes": [],
+          "load_rule_applied": false,
+          "weather": {
+            "wind_mph": 5.0,
+            "gust_mph": 9.0,
+            "rain_in_hr": 0,
+            "snow_in_hr": 0
+          },
+          "estimated_from_mi": null,
+          "start_mi": 558.1,
+          "end_mi": 566.2,
+          "line": [
+            [
+              -96.04361,
+              41.33993
+            ],
+            [
+              -95.93,
+              41.26
+            ]
+          ]
+        }
+      ]
+    }
+  ],
+  "corridor": {
+    "cells": [
+      [
+        39.5,
+        -105.5
+      ],
+      [
+        39.5,
+        -105.0
+      ],
+      [
+        39.5,
+        -104.5
+      ],
+      [
+        39.5,
+        -104.0
+      ],
+      [
+        39.5,
+        -103.5
+      ],
+      [
+        39.5,
+        -103.0
+      ],
+      [
+        40.0,
+        -105.5
+      ],
+      [
+        40.0,
+        -105.0
+      ],
+      [
+        40.0,
+        -104.5
+      ],
+      [
+        40.0,
+        -104.0
+      ],
+      [
+        40.0,
+        -103.5
+      ],
+      [
+        40.0,
+        -103.0
+      ],
+      [
+        40.0,
+        -102.5
+      ],
+      [
+        40.0,
+        -102.0
+      ],
+      [
+        40.0,
+        -101.5
+      ],
+      [
+        40.0,
+        -101.0
+      ],
+      [
+        40.0,
+        -100.5
+      ],
+      [
+        40.0,
+        -100.0
+      ],
+      [
+        40.5,
+        -105.0
+      ],
+      [
+        40.5,
+        -104.5
+      ],
+      [
+        40.5,
+        -104.0
+      ],
+      [
+        40.5,
+        -103.5
+      ],
+      [
+        40.5,
+        -103.0
+      ],
+      [
+        40.5,
+        -102.5
+      ],
+      [
+        40.5,
+        -102.0
+      ],
+      [
+        40.5,
+        -101.5
+      ],
+      [
+        40.5,
+        -101.0
+      ],
+      [
+        40.5,
+        -100.5
+      ],
+      [
+        40.5,
+        -100.0
+      ],
+      [
+        40.5,
+        -99.5
+      ],
+      [
+        40.5,
+        -99.0
+      ],
+      [
+        40.5,
+        -98.5
+      ],
+      [
+        40.5,
+        -98.0
+      ],
+      [
+        40.5,
+        -97.5
+      ],
+      [
+        40.5,
+        -97.0
+      ],
+      [
+        41.0,
+        -104.5
+      ],
+      [
+        41.0,
+        -104.0
+      ],
+      [
+        41.0,
+        -103.5
+      ],
+      [
+        41.0,
+        -103.0
+      ],
+      [
+        41.0,
+        -102.5
+      ],
+      [
+        41.0,
+        -102.0
+      ],
+      [
+        41.0,
+        -101.5
+      ],
+      [
+        41.0,
+        -101.0
+      ],
+      [
+        41.0,
+        -100.5
+      ],
+      [
+        41.0,
+        -100.0
+      ],
+      [
+        41.0,
+        -99.5
+      ],
+      [
+        41.0,
+        -99.0
+      ],
+      [
+        41.0,
+        -98.5
+      ],
+      [
+        41.0,
+        -98.0
+      ],
+      [
+        41.0,
+        -97.5
+      ],
+      [
+        41.0,
+        -97.0
+      ],
+      [
+        41.0,
+        -96.5
+      ],
+      [
+        41.0,
+        -96.0
+      ],
+      [
+        41.0,
+        -95.5
+      ],
+      [
+        41.5,
+        -104.0
+      ],
+      [
+        41.5,
+        -103.5
+      ],
+      [
+        41.5,
+        -103.0
+      ],
+      [
+        41.5,
+        -102.5
+      ],
+      [
+        41.5,
+        -102.0
+      ],
+      [
+        41.5,
+        -101.5
+      ],
+      [
+        41.5,
+        -101.0
+      ],
+      [
+        41.5,
+        -100.5
+      ],
+      [
+        41.5,
+        -100.0
+      ],
+      [
+        41.5,
+        -99.5
+      ],
+      [
+        41.5,
+        -99.0
+      ],
+      [
+        41.5,
+        -98.5
+      ],
+      [
+        41.5,
+        -98.0
+      ],
+      [
+        41.5,
+        -97.5
+      ],
+      [
+        41.5,
+        -97.0
+      ],
+      [
+        41.5,
+        -96.5
+      ],
+      [
+        41.5,
+        -96.0
+      ],
+      [
+        41.5,
+        -95.5
+      ],
+      [
+        42.0,
+        -103.0
+      ],
+      [
+        42.0,
+        -102.5
+      ],
+      [
+        42.0,
+        -102.0
+      ],
+      [
+        42.0,
+        -101.5
+      ],
+      [
+        42.0,
+        -101.0
+      ],
+      [
+        42.0,
+        -100.5
+      ],
+      [
+        42.0,
+        -100.0
+      ],
+      [
+        42.0,
+        -99.5
+      ],
+      [
+        42.0,
+        -99.0
+      ],
+      [
+        42.0,
+        -98.5
+      ],
+      [
+        42.0,
+        -98.0
+      ],
+      [
+        42.0,
+        -97.5
+      ],
+      [
+        42.0,
+        -97.0
+      ],
+      [
+        42.0,
+        -96.5
+      ],
+      [
+        42.0,
+        -96.0
+      ],
+      [
+        42.5,
+        -102.0
+      ],
+      [
+        42.5,
+        -101.5
+      ],
+      [
+        42.5,
+        -101.0
+      ],
+      [
+        42.5,
+        -100.5
+      ],
+      [
+        42.5,
+        -100.0
+      ],
+      [
+        42.5,
+        -99.5
+      ],
+      [
+        42.5,
+        -99.0
+      ],
+      [
+        42.5,
+        -98.5
+      ],
+      [
+        42.5,
+        -98.0
+      ],
+      [
+        42.5,
+        -97.5
+      ],
+      [
+        42.5,
+        -97.0
+      ],
+      [
+        43.0,
+        -101.0
+      ],
+      [
+        43.0,
+        -100.5
+      ],
+      [
+        43.0,
+        -100.0
+      ],
+      [
+        43.0,
+        -99.5
+      ],
+      [
+        43.0,
+        -99.0
+      ],
+      [
+        43.0,
+        -98.5
+      ]
+    ],
+    "cell_size_deg": 0.5,
+    "width_mi": 25
+  },
+  "time_zone": "America/Denver"
+}

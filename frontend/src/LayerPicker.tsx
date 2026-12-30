@@ -1,4 +1,4 @@
-import { LAYERS, LEVEL_LABEL, RISK_LEVELS, type Layer } from './risk'
+import { LAYERS, type Layer, LEVEL_LABEL, RISK_LEVELS } from './risk'
 
 interface Props {
   layer: Layer
@@ -34,7 +34,9 @@ export function LayerPicker({ layer, loading, onLayer }: Props) {
         ))}
       </ul>
       <p className="small" role="status">
-        {loading ? 'Loading 48 hours of weather…' : (LAYERS[layer].unit && `in ${LAYERS[layer].unit}`)}
+        {loading
+          ? 'Loading 48 hours of weather…'
+          : LAYERS[layer].unit && `in ${LAYERS[layer].unit}`}
       </p>
     </div>
   )

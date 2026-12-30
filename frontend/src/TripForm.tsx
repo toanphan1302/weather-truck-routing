@@ -6,7 +6,7 @@ import {
   exampleTrip,
   INTERVALS_MI,
   MAX_DAYS_AHEAD,
-  nextHour,
+  MAX_LOAD_LB,
   type Place,
   type Trip,
 } from './trip'
@@ -21,26 +21,26 @@ interface Props {
 }
 
 const FIELDS = ['origin', 'destination', 'departure', 'load_lb']
-/** The easternmost zone of the mainland, so the first value is never in the past at the origin. */
-const FIRST_ZONE = 'America/New_York'
 
 export const TripForm = memo(function TripForm(props: Props) {
   const { initial, busy, error, onSubmit, onEdit } = props
   const [origin, setOrigin] = useState(() => toValue(initial?.origin))
   const [destination, setDestination] = useState(() => toValue(initial?.destination))
-  const [departure, setDeparture] = useState(initial?.departure ?? nextHour(FIRST_ZONE))
+  const [departure, setDeparture] = useState(initial?.departure ?? '')
   const [load, setLoad] = useState(String(initial?.loadLb ?? ''))
   const [intervalMi, setIntervalMi] = useState(initial?.intervalMi ?? DEFAULT_INTERVAL_MI)
   const [missing, setMissing] = useState<Record<string, string>>({})
   const [searching, setSearching] = useState(false)
   const search = useRef<AbortController | null>(null)
   const form = useRef<HTMLFormElement>(null)
+  const departureField = useRef<HTMLInputElement>(null)
 
   function focusFirst(wrong: (field: string) => boolean) {
     const field = FIELDS.find(wrong)
     if (field) form.current?.querySelector<HTMLInputElement>(`[name=${field}]`)?.focus()
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new error moves the focus
   useEffect(() => {
     if (error?.field) focusFirst((field) => field === error.field)
   }, [error])
@@ -49,11 +49,16 @@ export const TripForm = memo(function TripForm(props: Props) {
     return missing[field] ?? (error?.field === field ? error.message : undefined)
   }
 
-  /** An edit cancels a search that would submit the old values, and clears the field's error. */
+  /** Stop looking up the typed places, which would submit the values from before a change. */
+  function cancelSearch() {
+    search.current?.abort()
+    setSearching(false)
+  }
+
+  /** An edit cancels the search and clears the field's error. */
   function edit<T>(field: string, set: (value: T) => void) {
     return (value: T) => {
-      search.current?.abort()
-      setSearching(false)
+      cancelSearch()
       setMissing(({ [field]: _, ...others }) => others)
       onEdit(field)
       set(value)
@@ -62,10 +67,13 @@ export const TripForm = memo(function TripForm(props: Props) {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault()
+    if (busy || searching) return
     const problems: Record<string, string> = {}
     if (!origin.text.trim()) problems.origin = 'Choose a city or type an address.'
     if (!destination.text.trim()) problems.destination = 'Choose a city or type an address.'
-    if (!departure) problems.departure = 'Enter a departure date and time.'
+    // The value of a half-filled field is empty, which would mean "the next full hour".
+    if (departureField.current?.validity.badInput)
+      problems.departure = 'Finish the date and time, or clear both.'
     if (load.trim() === '') problems.load_lb = 'Enter the weight of your load. Use 0 if empty.'
     setMissing(problems)
     focusFirst((field) => field in problems)
@@ -102,8 +110,10 @@ export const TripForm = memo(function TripForm(props: Props) {
   }
 
   function runExample() {
+    if (busy) return
     const trip = exampleTrip()
-    edit('origin', setOrigin)(toValue(trip.origin))
+    cancelSearch()
+    setOrigin(toValue(trip.origin))
     setDestination(toValue(trip.destination))
     setDeparture(trip.departure)
     setLoad(String(trip.loadLb))
@@ -132,6 +142,7 @@ export const TripForm = memo(function TripForm(props: Props) {
         <div className="field">
           <label htmlFor="departure">Departure</label>
           <input
+            ref={departureField}
             id="departure"
             name="departure"
             type="datetime-local"
@@ -142,7 +153,7 @@ export const TripForm = memo(function TripForm(props: Props) {
           />
           <p id="departure-note" className={fieldError('departure') ? 'note error' : 'note'}>
             {fieldError('departure') ??
-              `Local time at the origin, up to ${MAX_DAYS_AHEAD} days ahead`}
+              `Local time at the origin, up to ${MAX_DAYS_AHEAD} days ahead. Leave empty for the next full hour.`}
           </p>
         </div>
         <div className="field">
@@ -153,7 +164,7 @@ export const TripForm = memo(function TripForm(props: Props) {
             type="number"
             inputMode="numeric"
             min={0}
-            max={80000}
+            max={MAX_LOAD_LB}
             step={500}
             placeholder="42000"
             value={load}
@@ -181,10 +192,10 @@ export const TripForm = memo(function TripForm(props: Props) {
         ))}
       </fieldset>
       <div className="actions">
-        <button type="submit" className="primary" disabled={busy || searching}>
+        <button type="submit" className="primary" aria-disabled={busy || searching}>
           {busy || searching ? 'Comparing routes…' : 'Compare routes'}
         </button>
-        <button type="button" className="plain" disabled={busy} onClick={runExample}>
+        <button type="button" className="plain" aria-disabled={busy} onClick={runExample}>
           Try an example trip
         </button>
       </div>

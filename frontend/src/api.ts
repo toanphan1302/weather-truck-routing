@@ -41,9 +41,11 @@ export interface Plan {
   load_lb: number
   interval_mi: number
   forecast_grid_mi: number
+  heatmap_hours: number
   notices: string[]
   recommended_id: string | null
   explanation: {
+    status: 'recommended' | 'do_not_travel' | 'unsure'
     headline: string
     reason: string
     caution: string | null
@@ -54,7 +56,7 @@ export interface Plan {
 }
 
 export interface Heat {
-  hours: number
+  first_hour: number // epoch seconds of the first frame
   missing_cells: number
   /** layers[name][hour][cell], in the order of corridor.cells */
   layers: Record<Layer, (number | null)[][]>

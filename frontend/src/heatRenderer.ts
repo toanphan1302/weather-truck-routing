@@ -6,7 +6,7 @@
  */
 
 import type { Heat, Plan } from './api'
-import { bandPosition, LEVEL_COLOR, RISK_LEVELS, type Layer } from './risk'
+import { bandPosition, type Layer, LEVEL_COLOR, RISK_LEVELS } from './risk'
 
 const MAX_SIZE = 560
 const MILES_PER_DEGREE = 69
@@ -25,7 +25,6 @@ export class HeatRenderer {
   private readonly context: CanvasRenderingContext2D
   private readonly image: ImageData
   private readonly colors: Uint32Array
-  private readonly cellCount: number
   // For each visible pixel: its place in the image, its fade, and four cells with weights.
   private pixels = new Uint32Array(0)
   private fades = new Uint8Array(0)
@@ -34,7 +33,6 @@ export class HeatRenderer {
 
   constructor(plan: Plan) {
     const { cells, cell_size_deg: size, width_mi: width } = plan.corridor
-    this.cellCount = cells.length
     const lats = cells.map((cell) => cell[0])
     const lons = cells.map((cell) => cell[1])
     const north = Math.max(...lats) + size / 2
@@ -141,21 +139,9 @@ export class HeatRenderer {
     })
   }
 
-  draw(heat: Heat, layer: Layer, hour: number) {
-    const frames = heat.layers[layer]
-    const before = Math.min(Math.floor(hour), heat.hours)
-    const after = Math.min(before + 1, heat.hours)
-    const part = hour - before
-    const values = new Float32Array(this.cellCount)
-    for (let i = 0; i < this.cellCount; i++) {
-      const a = frames[before][i]
-      const b = frames[after][i]
-      values[i] =
-        a === null || b === null
-          ? NaN
-          : bandPosition(layer, a) * (1 - part) + bandPosition(layer, b) * part
-    }
-
+  /** Draw one layer at a time in epoch seconds. */
+  draw(heat: Heat, layer: Layer, time: number) {
+    const values = valuesAt(heat, layer, time)
     const { pixels, fades, cells, weights, colors } = this
     const output = new Uint32Array(this.image.data.buffer)
     for (let p = 0; p < pixels.length; p++) {
@@ -170,6 +156,26 @@ export class HeatRenderer {
     }
     this.context.putImageData(this.image, 0, 0)
   }
+}
+
+/**
+ * Each cell's place on the risk scale at a time, or NaN without a forecast.
+ *
+ * Wind is measured on the hour, so it moves smoothly to the next hour. Rain, snow and risk belong
+ * to a whole hour, so they hold until the next one. The checkpoints read the forecast this way too.
+ */
+export function valuesAt(heat: Heat, layer: Layer, time: number): Float32Array {
+  const frames = heat.layers[layer]
+  const last = frames.length - 1
+  const position = Math.min(last, Math.max(0, (time - heat.first_hour) / 3600))
+  const before = Math.floor(position)
+  const after = Math.min(before + 1, last)
+  const part = layer === 'wind' ? position - before : 0
+  return Float32Array.from(frames[before], (a, cell) => {
+    const b = part ? frames[after][cell] : a
+    if (a === null || b === null) return NaN
+    return bandPosition(layer, a + (b - a) * part)
+  })
 }
 
 /**
@@ -243,7 +249,9 @@ function colorRamp(): Uint32Array {
     const to = Math.min(from + 1, stops.length - 1)
     const [r, g, b] = stops[from].map((v, c) => Math.round(v + (stops[to][c] - v) * (place - from)))
     // Calm weather stays faint so the roads and towns under it can still be read.
-    const alpha = Math.round(255 * (band < 1 ? 0.12 + 0.2 * band : Math.min(0.78, 0.32 + 0.3 * (band - 1))))
+    const alpha = Math.round(
+      255 * (band < 1 ? 0.12 + 0.2 * band : Math.min(0.78, 0.32 + 0.3 * (band - 1))),
+    )
     ramp[i] = ((alpha << 24) | (b << 16) | (g << 8) | r) >>> 0
   }
   return ramp
