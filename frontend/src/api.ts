@@ -96,6 +96,7 @@ export function fetchPlan(trip: Trip, signal: AbortSignal) {
       origin: `${trip.origin.lat},${trip.origin.lon}`,
       destination: `${trip.destination.lat},${trip.destination.lon}`,
       departure: trip.departure,
+      time_zone: trip.timeZone,
       load_lb: String(trip.loadLb),
       interval_mi: String(trip.intervalMi),
     },

@@ -3,11 +3,14 @@ import { PlaceInput, type PlaceValue } from './PlaceInput'
 import { findPlace, NO_PLACE, NO_SEARCH } from './places'
 import {
   DEFAULT_INTERVAL_MI,
+  DEFAULT_TIME_ZONE,
   exampleTrip,
   INTERVALS_MI,
   MAX_DAYS_AHEAD,
   MAX_LOAD_LB,
+  nextFullHour,
   type Place,
+  TIME_ZONES,
   type Trip,
 } from './trip'
 
@@ -26,7 +29,9 @@ export const TripForm = memo(function TripForm(props: Props) {
   const { initial, busy, error, onSubmit, onEdit } = props
   const [origin, setOrigin] = useState(() => toValue(initial?.origin))
   const [destination, setDestination] = useState(() => toValue(initial?.destination))
-  const [departure, setDeparture] = useState(initial?.departure ?? '')
+  // Null until the driver sets a time: the field then follows the clock.
+  const [ownDeparture, setOwnDeparture] = useState(initial?.departure || null)
+  const [timeZone, setTimeZone] = useState(initial?.timeZone ?? DEFAULT_TIME_ZONE)
   const [load, setLoad] = useState(String(initial?.loadLb ?? ''))
   const [intervalMi, setIntervalMi] = useState(initial?.intervalMi ?? DEFAULT_INTERVAL_MI)
   const [missing, setMissing] = useState<Record<string, string>>({})
@@ -105,17 +110,24 @@ export const TripForm = memo(function TripForm(props: Props) {
     setMissing(problems)
     focusFirst((field) => field in problems)
     if (from && to) {
-      onSubmit({ origin: from, destination: to, departure, loadLb: Number(load), intervalMi })
+      onSubmit({
+        origin: from,
+        destination: to,
+        departure: ownDeparture ?? nextFullHour(timeZone),
+        timeZone,
+        loadLb: Number(load),
+        intervalMi,
+      })
     }
   }
 
   function runExample() {
     if (busy) return
-    const trip = exampleTrip()
+    const trip = exampleTrip(timeZone)
     cancelSearch()
     setOrigin(toValue(trip.origin))
     setDestination(toValue(trip.destination))
-    setDeparture(trip.departure)
+    setOwnDeparture(null)
     setLoad(String(trip.loadLb))
     setIntervalMi(trip.intervalMi)
     setMissing({})
@@ -146,36 +158,55 @@ export const TripForm = memo(function TripForm(props: Props) {
             id="departure"
             name="departure"
             type="datetime-local"
-            value={departure}
+            value={ownDeparture ?? nextFullHour(timeZone)}
             aria-invalid={Boolean(fieldError('departure'))}
             aria-describedby="departure-note"
-            onChange={(event) => edit('departure', setDeparture)(event.target.value)}
+            onChange={(event) => edit('departure', setOwnDeparture)(event.target.value)}
           />
           <p id="departure-note" className={fieldError('departure') ? 'note error' : 'note'}>
-            {fieldError('departure') ??
-              `Local time at the origin, up to ${MAX_DAYS_AHEAD} days ahead. Leave empty for the next full hour.`}
+            {fieldError('departure') ?? `Up to ${MAX_DAYS_AHEAD} days ahead`}
           </p>
         </div>
         <div className="field">
-          <label htmlFor="load">Load weight (lb)</label>
-          <input
-            id="load"
-            name="load_lb"
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={MAX_LOAD_LB}
-            step={500}
-            placeholder="42000"
-            value={load}
-            aria-invalid={Boolean(fieldError('load_lb'))}
-            aria-describedby="load-note"
-            onChange={(event) => edit('load_lb', setLoad)(event.target.value)}
-          />
-          <p id="load-note" className={fieldError('load_lb') ? 'note error' : 'note'}>
-            {fieldError('load_lb') ?? 'Cargo only, without the truck'}
+          <label htmlFor="time-zone">Time zone</label>
+          <select
+            id="time-zone"
+            name="time_zone"
+            value={timeZone}
+            aria-describedby="time-zone-note"
+            // A new zone changes the moment of departure, so an old error no longer counts.
+            onChange={(event) => edit('departure', setTimeZone)(event.target.value)}
+          >
+            {Object.entries(TIME_ZONES).map(([zone, name]) => (
+              <option key={zone} value={zone}>
+                {name}
+              </option>
+            ))}
+          </select>
+          <p id="time-zone-note" className="note">
+            For all times
           </p>
         </div>
+      </div>
+      <div className="field">
+        <label htmlFor="load">Load weight (lb)</label>
+        <input
+          id="load"
+          name="load_lb"
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={MAX_LOAD_LB}
+          step={500}
+          placeholder="42000"
+          value={load}
+          aria-invalid={Boolean(fieldError('load_lb'))}
+          aria-describedby="load-note"
+          onChange={(event) => edit('load_lb', setLoad)(event.target.value)}
+        />
+        <p id="load-note" className={fieldError('load_lb') ? 'note error' : 'note'}>
+          {fieldError('load_lb') ?? 'Cargo only, without the truck'}
+        </p>
       </div>
       <fieldset className="choices">
         <legend>Check the weather every</legend>

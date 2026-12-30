@@ -34,6 +34,7 @@ def ask(client, departure):
             "origin": "{},{}".format(*DENVER),
             "destination": "{},{}".format(*OMAHA),
             "departure": local.strftime("%Y-%m-%dT%H:%M"),
+            "time_zone": "America/Denver",
             "load_lb": 20_000,
             "interval_mi": 25,
         }

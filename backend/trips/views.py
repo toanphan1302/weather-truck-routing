@@ -36,6 +36,8 @@ US_ZONES = {
         "Indiana Kentucky North_Dakota"  # groups, such as America/Indiana/Knox
     ).split()
 }
+# The driver picks one of these. The app reads and shows every time in it.
+TIME_ZONES = ("America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles")
 MAX_LOAD_LB = 80_000
 INTERVALS_MI = (10, 25, 50)
 MAX_DAYS_AHEAD = 7
@@ -101,7 +103,9 @@ def plan(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
     if query.get("interval_mi") not in map(str, INTERVALS_MI):
         raise InputError("interval_mi", "Choose checkpoints every 10, 25 or 50 miles.")
 
-    zone = ZoneInfo(_zone_name(origin))
+    if query.get("time_zone") not in TIME_ZONES:
+        raise InputError("time_zone", "Choose Eastern, Central, Mountain or Pacific time.")
+    zone = ZoneInfo(query["time_zone"])
     departure = _departure(query.get("departure", ""), zone)
     trip = TripRequest(origin, destination, departure, load_lb, int(query["interval_mi"]))
     data, complete = plan_trip(client, trip)
@@ -159,7 +163,7 @@ def _coordinates(
 def _point(text: str, field: str) -> LatLon:
     message = "Choose a place in the 48 contiguous US states."
     point = _coordinates(text, LAT_RANGE, LON_RANGE, field, message)
-    zone = _zone_name(point)
+    zone = tzfpy.get_tz(point[1], point[0])
     # A pier or an island can fall in a sea zone, which starts with "Etc/".
     if not zone.startswith("Etc/") and "/".join(zone.split("/")[:2]) not in US_ZONES:
         raise InputError(field, message)
@@ -171,12 +175,8 @@ def _cell(text: str) -> LatLon:
     return _coordinates(text, CELL_LAT_RANGE, CELL_LON_RANGE, "cells", message)
 
 
-def _zone_name(point: LatLon) -> str:
-    return tzfpy.get_tz(point[1], point[0])
-
-
 def _departure(text: str, zone: ZoneInfo) -> datetime:
-    """Read a local time at the origin, for example 2027-01-02T08:00. Empty: the next full hour."""
+    """Read a time in this zone, for example 2027-01-02T08:00. Empty: the next full hour."""
     if not text:
         soon = datetime.now(UTC) + timedelta(hours=1)
         return soon.replace(minute=0, second=0, microsecond=0).astimezone(zone)
@@ -192,8 +192,8 @@ def _departure(text: str, zone: ZoneInfo) -> datetime:
     departure = first if first >= now else max(first, second)
     # The form can stay open for a while, so a time that has only just passed means "now".
     if departure < now - timedelta(hours=1):
-        clock = f"{now.astimezone(zone):%b %d, %H:%M}"
-        raise InputError("departure", f"This time has passed. It is {clock} at the origin.")
+        clock = f"{now.astimezone(zone):%b %d, %H:%M %Z}"
+        raise InputError("departure", f"This time has passed. It is {clock} now.")
     if departure > now + timedelta(days=MAX_DAYS_AHEAD):
         raise InputError("departure", f"Choose a time in the next {MAX_DAYS_AHEAD} days.")
     return max(departure, now).astimezone(zone)

@@ -2,12 +2,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { withTimeout } from './abort'
 import { CITIES } from './cities'
 import { findPlace, matchCities, mergePlaces, parseCoordinates, toPlaces } from './places'
-import { localTime, type Place, type Trip, tripFromQuery, tripToQuery } from './trip'
+import {
+  exampleTrip,
+  localTime,
+  nextFullHour,
+  type Place,
+  TIME_ZONES,
+  type Trip,
+  tripFromQuery,
+  tripToQuery,
+} from './trip'
 
 const trip: Trip = {
   origin: { name: "Coeur d'Alene & Post Falls, Idaho", lat: 47.67768, lon: -116.78047 },
   destination: { name: 'Omaha, Nebraska', lat: 41.2565, lon: -95.9345 },
   departure: '2027-01-02T08:00',
+  timeZone: 'America/Los_Angeles',
   loadLb: 0,
   intervalMi: 10,
 }
@@ -24,15 +34,47 @@ describe('share link', () => {
     expect(tripFromQuery(tripToQuery(trip).replace('load=0', 'load='))).toBeNull()
   })
 
+  it('ignores a link without a known time zone, because its departure is unclear', () => {
+    const link = tripToQuery(trip)
+    expect(tripFromQuery(link.replace('zone=America%2FLos_Angeles', 'zone=toString'))).toBeNull()
+    expect(tripFromQuery(link.replace('&zone=', '&x='))).toBeNull()
+  })
+
   it('falls back to 25 miles for an unknown checkpoint distance', () => {
     expect(tripFromQuery(tripToQuery(trip).replace('every=10', 'every=3'))?.intervalMi).toBe(25)
   })
 })
 
-it('writes a time as the local time of the origin', () => {
+it('writes a time as the local time of a zone', () => {
   const time = Date.parse('2027-01-02T05:20:00Z') / 1000
   expect(localTime(time, 'America/New_York')).toBe('2027-01-02T00:20')
   expect(localTime(time, 'America/Denver')).toBe('2027-01-01T22:20')
+})
+
+describe('the departure the form starts with', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime('2027-01-02T05:20:00Z')
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it("is the next full hour, with today's date in the chosen time zone", () => {
+    expect(Object.keys(TIME_ZONES).map(nextFullHour)).toEqual([
+      '2027-01-02T01:00',
+      '2027-01-02T00:00',
+      '2027-01-01T23:00',
+      '2027-01-01T22:00',
+    ])
+    expect(exampleTrip('America/Denver')).toMatchObject({
+      departure: '2027-01-01T23:00',
+      timeZone: 'America/Denver',
+    })
+  })
+
+  it('moves to the next hour on the hour, so it is never in the past', () => {
+    vi.setSystemTime('2027-01-02T06:00:00Z')
+    expect(nextFullHour('America/New_York')).toBe('2027-01-02T02:00')
+  })
 })
 
 describe('withTimeout', () => {

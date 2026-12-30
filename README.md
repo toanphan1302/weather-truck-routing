@@ -69,7 +69,7 @@ The recommendation follows the brief's order: fewest Severe miles, then fewest H
 - **ETAs are driving time only**, without rest stops or fuel.
 - **Load weight means cargo.** TomTom gets the total weight, using 35,000 lb for the empty truck.
 - **Hourly rain and snow belong to a whole hour, wind to a moment.** Between two hours the app blends the wind and holds the rain and snow. Checkpoints and heatmap both do this. The heatmap's Risk layer covers a whole hour, so it uses the wind in the middle of that hour. Close to a limit it can differ from a checkpoint, which uses the wind at the exact ETA.
-- **Times on screen are in the origin's time zone**, on the whole trip. An empty departure means the next full hour there.
+- **Every time is in one US time zone**, on the whole trip. It is Central, unless the driver chooses Eastern, Mountain or Pacific in the form. The departure starts as the next full hour, and an empty departure means the same.
 - **Checkpoint colours do not change with the slider.** They show the risk when the truck arrives. The heatmap shows the weather at the slider's hour.
 - **Trips stay within the 48 contiguous states** and start within 7 days.
 

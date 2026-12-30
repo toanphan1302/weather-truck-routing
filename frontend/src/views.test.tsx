@@ -1,7 +1,7 @@
 /** Renders the views to text with a saved answer of the API. */
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import type { Plan } from './api'
 import savedPlan from './fixtures/plan.json'
 import { Results } from './Results'
@@ -14,6 +14,7 @@ const trip: Trip = {
   origin: { name: 'Denver, Colorado', lat: 39.74, lon: -104.98 },
   destination: { name: 'Omaha, Nebraska', lat: 41.26, lon: -95.93 },
   departure: '2027-01-02T08:00',
+  timeZone: 'America/Denver',
   loadLb: 42_000,
   intervalMi: 50,
 }
@@ -38,6 +39,7 @@ it('shows the trip, the reason and every checkpoint of the chosen route', () => 
   expect(html.match(/class="badge"/g)).toHaveLength(1)
   expect(html.match(/class="when"/g)).toHaveLength(plan.routes[0].checkpoints.length)
   expect(html).not.toContain('Check the weather again')
+  expect(html).toContain('All times are in ')
 })
 
 it('takes the look of the sign from the status of the API', () => {
@@ -77,6 +79,19 @@ it('takes the length of the slider from the plan, with one strip for each route'
   expect(slider(48)).toContain('max="48"')
   expect(slider(24)).toContain('max="24"')
   expect(slider(48).match(/class="strip/g)).toHaveLength(plan.routes.length)
+})
+
+it.each([
+  ['an empty form', null, '2027-01-02T10:00'],
+  ['a link without a departure', { ...trip, departure: '' }, '2027-01-02T09:00'],
+])('starts %s with the next full hour', (_, initial, expected) => {
+  vi.useFakeTimers()
+  vi.setSystemTime('2027-01-02T15:20:00Z')
+  const html = renderToStaticMarkup(
+    <TripForm initial={initial} busy={false} error={null} onSubmit={ignore} onEdit={ignore} />,
+  )
+  vi.useRealTimers()
+  expect(html).toContain(`value="${expected}"`)
 })
 
 it('fills the form from a shared link and shows an error at its field', () => {

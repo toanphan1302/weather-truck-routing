@@ -8,6 +8,7 @@ const trip: Trip = {
   origin: { name: 'Denver, Colorado', lat: 39.74, lon: -104.98 },
   destination: { name: 'Omaha, Nebraska', lat: 41.26, lon: -95.93 },
   departure: '2027-01-02T08:00',
+  timeZone: 'America/Denver',
   loadLb: 42_000,
   intervalMi: 50,
 }
@@ -33,6 +34,7 @@ it('asks for a plan with every value in its own field', async () => {
     origin: '39.74,-104.98',
     destination: '41.26,-95.93',
     departure: '2027-01-02T08:00',
+    time_zone: 'America/Denver',
     load_lb: '42000',
     interval_mi: '50',
   })

@@ -254,6 +254,8 @@ def test_a_place_no_truck_can_reach(ask, world):
         ({"load_lb": "nan"}, "load_lb"),
         ({"load_lb": "80001"}, "load_lb"),
         ({"interval_mi": "15"}, "interval_mi"),
+        ({"time_zone": ""}, "time_zone"),
+        ({"time_zone": "Europe/London"}, "time_zone"),
     ],
 )
 def test_bad_input_names_the_field(ask, world, changes, field):
@@ -328,6 +330,21 @@ def test_the_heatmap_risk_uses_the_wind_in_the_middle_of_the_hour(client, world,
     layers = client.get("/api/heatmap", query).json()["layers"]
     assert layers["wind"][0] == [30]
     assert layers["risk"][0] == [2]  # 40 mph
+
+
+@pytest.mark.parametrize("name", views.TIME_ZONES)
+def test_the_departure_is_read_in_the_chosen_time_zone(ask, departure, name):
+    """The trip starts in Denver each time, so the origin does not decide."""
+    text = departure.astimezone(ZoneInfo(name)).strftime("%Y-%m-%dT%H:%M")
+    body = ask(departure=text, time_zone=name).json()
+    assert body["time_zone"] == name
+    assert body["departure"] == departure.timestamp()
+
+
+def test_a_passed_time_is_answered_with_the_clock_of_the_chosen_zone(ask):
+    error = ask(departure="2020-01-01T08:00", time_zone="America/New_York").json()["error"]
+    now = datetime.now(ZoneInfo("America/New_York"))
+    assert error["message"].endswith(f"{now:%Z} now.")
 
 
 def test_an_empty_departure_means_the_next_full_hour_and_is_not_kept(ask):

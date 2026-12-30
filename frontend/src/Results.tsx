@@ -9,7 +9,7 @@ import {
   zoneName,
 } from './format'
 import { LEVEL_LABEL, type Level, RISK_LEVELS, routeLetter } from './risk'
-import type { Trip } from './trip'
+import { TIME_ZONES, type Trip } from './trip'
 
 interface Props {
   /** The trip this plan answers, which can differ from what the form says now. */
@@ -31,7 +31,7 @@ export const Results = memo(function Results(props: Props) {
           {trip.origin.name} to {trip.destination.name}
         </strong>
         <span>
-          Leaves {formatTime(plan.departure, plan.time_zone)} with{' '}
+          Leaves {formatTime(plan.departure, plan.time_zone, true)} with{' '}
           {plan.load_lb.toLocaleString('en-US')} lb
         </span>
       </p>
@@ -70,8 +70,9 @@ export const Results = memo(function Results(props: Props) {
       </ol>
       <CopyLink />
       <p className="small">
-        Times are in {zoneName(plan.departure, plan.time_zone)}, the time zone of your origin. They
-        count driving only, without rest, fuel or loading stops. Forecasts come from points about{' '}
+        All times are in {TIME_ZONES[plan.time_zone]} Time (
+        {zoneName(plan.departure, plan.time_zone)}), on the whole trip. They count driving only,
+        without rest, fuel or loading stops. Forecasts come from points about{' '}
         {plan.forecast_grid_mi} miles apart.
       </p>
     </section>
