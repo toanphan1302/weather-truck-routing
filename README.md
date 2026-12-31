@@ -54,7 +54,7 @@ The rules from the brief live in two small files with no network code: [`risk.py
 
 Load weight raises the wind level: High wind (35 to under 45 mph) with more than 40,000 lb is Severe, and Severe wind (45 to under 55 mph) with more than 30,000 lb is No Travel.
 
-The recommendation follows the brief's order: fewest Severe miles, then fewest High miles, then lowest average risk, then shortest time. The table "How this was decided" shows these questions with the numbers of the trip, and where the app stopped.
+The recommendation follows the brief's order: fewest Severe miles, then fewest High miles, then lowest average risk, then shortest time.
 
 ## Choices where the brief was open
 

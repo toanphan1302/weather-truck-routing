@@ -1,6 +1,5 @@
 import { memo, useState } from 'react'
 import type { Checkpoint, Plan, Route } from './api'
-import { Decision } from './Decision'
 import {
   checkpointNotes,
   describeWeather,
@@ -42,7 +41,6 @@ export const Results = memo(function Results(props: Props) {
         {tradeoff && <p>{tradeoff}</p>}
         {caution && <p>{caution}</p>}
       </div>
-      <Decision plan={plan} />
       {plan.notices.map((notice) => (
         <p key={notice} className="notice">
           {notice}

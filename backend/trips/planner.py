@@ -1,6 +1,6 @@
 """Puts a trip together: routes, checkpoints, weather, risk and the recommendation."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime
 from itertools import chain, count
 from math import ceil, cos, radians
@@ -11,7 +11,7 @@ from .alternatives import find_routes, route_names, sample
 from .cities import nearest_city
 from .explain import explain
 from .geo import MILES_PER_DEGREE, LatLon, distance_mi, simplify
-from .ranking import RouteScore, decision_steps, rank, recommend, score_route
+from .ranking import RouteScore, rank, recommend, score_route
 from .risk import Assessment, Conditions, Risk, assess
 from .services.routing import Route
 from .services.weather import (
@@ -112,7 +112,6 @@ def plan_trip(client: httpx.Client, trip: TripRequest) -> tuple[dict, bool]:
         "notices": found.notices,
         "recommended_id": best.route_id if best else None,
         "explanation": explain(ranked, best, {id_: plan.name for id_, plan in planned.items()}),
-        "decision": [asdict(step) for step in decision_steps(ranked)],
         # The driver reads this list from top to bottom, so the best route comes first.
         "routes": [_route_json(planned[score.route_id]) for score in ranked],
         "corridor": {"cells": cells, "cell_size_deg": cell_size, "width_mi": CORRIDOR_MI},

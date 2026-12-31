@@ -123,10 +123,6 @@ def test_a_longer_route_wins_when_it_avoids_severe_weather(ask, world):
     assert best["id"] == body["recommended_id"] != fastest["id"]
     assert fastest["miles_by_level"]["severe"] > 0 == best["miles_by_level"]["severe"]
     assert "fewer Severe miles" in body["explanation"]["reason"]
-    # The table uses the order and the miles of the route list.
-    severe = next(step for step in body["decision"] if step["rule"] == "severe")
-    assert severe["values"] == [r["miles_by_level"]["severe"] for r in body["routes"]]
-    assert body["decision"][-1]["left"] == [best["id"]]
     assert "longer than the fastest route, but avoids" in body["explanation"]["tradeoff"]
 
 
@@ -135,8 +131,6 @@ def test_no_route_is_recommended_when_all_are_blocked(ask, world):
     body = ask().json()
     assert body["recommended_id"] is None
     assert body["explanation"]["headline"] == "Do not travel at this time"
-    assert [step["rule"] for step in body["decision"]] == ["no_travel"]
-    assert body["decision"][0]["left"] == []
     assert len(body["routes"]) == 3
 
 

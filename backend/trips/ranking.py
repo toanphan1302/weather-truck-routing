@@ -1,6 +1,6 @@
 """Route recommendation: the brief's four preferences, applied in strict order."""
 
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from .risk import Risk
@@ -31,14 +31,10 @@ class RouteScore:
         return self.miles[Risk.NO_TRAVEL] > 0
 
     @property
-    def unknown_share(self) -> float:
-        total = sum(self.miles.values()) + self.unknown_miles
-        return self.unknown_miles / total if total else 0.0
-
-    @property
     def too_unknown(self) -> bool:
         """Too much of the route has no forecast to compare it fairly."""
-        return self.unknown_share > MAX_UNKNOWN_SHARE
+        total = sum(self.miles.values()) + self.unknown_miles
+        return self.unknown_miles > MAX_UNKNOWN_SHARE * total
 
     # Rounding stops differences nobody can see (0.01 miles) from deciding a route. The
     # explanation reads the same rounded values, so it always names the rule that decided.
@@ -88,44 +84,3 @@ def recommend(scores: Iterable[RouteScore]) -> RouteScore | None:
     if not ranked or ranked[0].blocked or ranked[0].too_unknown:
         return None
     return ranked[0]
-
-
-@dataclass(frozen=True)
-class Step:
-    """One question on the way to the recommendation."""
-
-    rule: str
-    values: list[float | None]  # one for each route; None when it was already out
-    left: list[str]  # the routes that are still in after this step
-
-
-def decision_steps(ranked: Sequence[RouteScore]) -> list[Step]:
-    """The ranking told as questions that remove routes, up to the one that decides.
-
-    It gives the same answer as `recommend`, from the same rounded values.
-    """
-    steps: list[Step] = []
-    left = list(ranked)
-
-    def ask(rule: str, value: Callable[[RouteScore], float], stays: Callable[[RouteScore], bool]):
-        nonlocal left
-        values = [value(score) if score in left else None for score in ranked]
-        left = [score for score in left if stays(score)]
-        steps.append(Step(rule, values, [score.route_id for score in left]))
-
-    ask("no_travel", lambda s: s.compared_miles(Risk.NO_TRAVEL), lambda s: not s.blocked)
-    if left:
-        ask("unknown", lambda s: s.unknown_share, lambda s: not s.too_unknown)
-
-    preferences: list[tuple[str, Callable[[RouteScore], float]]] = [
-        ("severe", lambda s: s.compared_miles(Risk.SEVERE)),
-        ("high", lambda s: s.compared_miles(Risk.HIGH)),
-        ("average", lambda s: s.compared_average),
-        ("time", lambda s: s.duration_s),
-    ]
-    for rule, value in preferences:
-        if len(left) < 2:
-            break
-        lowest = min(value(score) for score in left)
-        ask(rule, value, lambda s, value=value, lowest=lowest: value(s) == lowest)
-    return steps

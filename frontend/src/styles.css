@@ -411,54 +411,6 @@ footer {
   margin-top: 8px;
 }
 
-.decision {
-  padding: 14px 0 12px;
-  border-bottom: 1px solid var(--line);
-}
-
-.decision summary {
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.decision table {
-  width: 100%;
-  margin-top: 8px;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-  line-height: 1.3;
-  font-variant-numeric: tabular-nums;
-}
-
-.decision th,
-.decision td {
-  padding: 6px 0 6px 10px;
-  border-top: 1px solid var(--line);
-  text-align: right;
-  vertical-align: top;
-}
-
-.decision th:first-child {
-  padding-left: 0;
-  font-weight: 400;
-  text-align: left;
-}
-
-.decision th span:not(.visually-hidden) {
-  display: block;
-  font-weight: 650;
-}
-
-.decision td {
-  font-weight: 650;
-}
-
-.decision .out,
-.decision .unused > * {
-  font-weight: 400;
-  color: var(--soft-ink);
-}
-
 .route {
   padding: 16px 0;
   border-bottom: 1px solid var(--line);
