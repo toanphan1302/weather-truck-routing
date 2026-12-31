@@ -1,4 +1,6 @@
-from trips.ranking import rank, recommend, score_route
+from random import Random
+
+from trips.ranking import decision_steps, rank, recommend, score_route
 from trips.risk import Risk
 
 L, M, H, S, X = Risk.LOW, Risk.MODERATE, Risk.HIGH, Risk.SEVERE, Risk.NO_TRAVEL
@@ -56,3 +58,49 @@ def test_no_recommendation_when_every_open_route_has_too_much_unknown_weather():
 
 def test_average_risk_is_weighted_by_miles():
     assert route("A", 1, (H, 50), (L, 150)).average_risk == 0.5
+
+
+def steps(*routes):
+    return [(s.rule, s.values, s.left) for s in decision_steps(rank(routes))]
+
+
+def test_the_steps_stop_at_the_question_that_decides():
+    slow = route("A", 12, (M, 50), (L, 450))
+    fast = route("B", 10, (H, 20), (L, 480))
+    assert steps(fast, slow) == [
+        ("no_travel", [0, 0], ["A", "B"]),
+        ("unknown", [0, 0], ["A", "B"]),
+        ("severe", [0, 0], ["A", "B"]),
+        ("high", [0, 20], ["A"]),
+    ]
+
+
+def test_the_steps_show_why_a_route_is_out():
+    open_, blocked = route("A", 9, (S, 40), (L, 60)), route("B", 8, (X, 5), (L, 95))
+    unclear = route("C", 7, (None, 25), (L, 75))
+    assert steps(blocked, unclear, open_) == [
+        ("no_travel", [0, 0, 5], ["A", "C"]),
+        ("unknown", [0, 0.25, None], ["A"]),
+    ]
+    assert steps(blocked) == [("no_travel", [5], [])]
+    assert steps(unclear)[-1] == ("unknown", [0.25], [])
+
+
+def test_the_steps_always_end_on_the_recommended_route():
+    random = Random(1)
+    rules = set()
+    for _ in range(3000):
+        # Few different values, so that ties happen at every question.
+        routes = [
+            route(
+                name,
+                random.choice([8, 9]),
+                *((level, random.choice([0, 0, 0, 0.04, 20])) for level in (X, S, H, M, None)),
+                (L, random.choice([100, 300])),
+            )
+            for name in "ABC"[: random.randint(1, 3)]
+        ]
+        winner, told = recommend(routes), decision_steps(rank(routes))
+        rules.add(told[-1].rule)
+        assert told[-1].left[:1] == ([winner.route_id] if winner else [])
+    assert rules == {"no_travel", "unknown", "severe", "high", "average", "time"}

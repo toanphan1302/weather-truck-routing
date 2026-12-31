@@ -42,6 +42,21 @@ it('shows the trip, the reason and every checkpoint of the chosen route', () => 
   expect(html).toContain('All times are in ')
 })
 
+it('shows how the route was chosen, up to the question that decided', () => {
+  const calm = results(plan)
+  expect(calm.match(/Same\. Go on\./g)).toHaveLength(3)
+  expect(calm).toContain('A wins. Stop here.')
+  expect(calm).not.toContain('Not needed')
+  // When Severe miles decide, the three questions after it are not needed.
+  const [travel, unknown, severe] = plan.decision
+  const decision = [
+    travel,
+    unknown,
+    { ...severe, values: [0, 20, 30], left: severe.left.slice(0, 1) },
+  ]
+  expect(results({ ...plan, decision }).match(/Not needed/g)).toHaveLength(3)
+})
+
 it('takes the look of the sign from the status of the API', () => {
   for (const status of ['recommended', 'do_not_travel', 'unsure'] as const) {
     const explanation = { ...plan.explanation, status }

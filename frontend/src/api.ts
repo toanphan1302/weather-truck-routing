@@ -35,6 +35,15 @@ export interface Route {
   checkpoints: Checkpoint[]
 }
 
+export type Rule = 'no_travel' | 'unknown' | 'severe' | 'high' | 'average' | 'time'
+
+/** One question on the way to the recommendation. */
+export interface DecisionStep {
+  rule: Rule
+  values: (number | null)[] // in the order of Plan.routes; null: the route was already out
+  left: string[] // ids of the routes that are still in after this step
+}
+
 export interface Plan {
   departure: number
   time_zone: string
@@ -51,6 +60,7 @@ export interface Plan {
     caution: string | null
     tradeoff: string | null
   }
+  decision: DecisionStep[] // the steps that were needed, in order
   routes: Route[] // best first
   corridor: { cells: [number, number][]; cell_size_deg: number; width_mi: number }
 }
