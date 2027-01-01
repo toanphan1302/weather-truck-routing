@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Ends, emptyEnd, nearestTown } from './places'
 
 const town = (name: string, state: string, countrycode = 'US') => ({
@@ -34,10 +34,67 @@ it('takes the closest US town, also when a foreign one is closer', async () => {
   expect(ask.mock.calls[0][0]).toContain('lat=31.7600&lon=-106.4900')
 })
 
-it('finds no town at sea, and reports a service that is down', async () => {
-  const { signal } = new AbortController()
+it('finds no town at sea', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ features: [] }))
-  expect(await nearestTown(28, -90, signal)).toBeNull()
-  vi.stubGlobal('fetch', async () => new Response('', { status: 503 }))
-  await expect(nearestTown(28, -90, signal)).rejects.toThrow('503')
+  expect(await nearestTown(28, -90, new AbortController().signal)).toBeNull()
+})
+
+describe('when Photon does not answer', () => {
+  const { signal } = new AbortController()
+  const ogallala = { name: 'Ogallala, Nebraska', lat: 41.128, lon: -101.72 }
+  let places: typeof import('./places')
+  let asked: string[]
+  let photon: (init: RequestInit) => Promise<Response>
+  let backup: () => Response
+
+  beforeEach(async () => {
+    vi.resetModules() // the module remembers that Photon is down
+    places = await import('./places')
+    asked = []
+    photon = async () => new Response('', { status: 503 })
+    backup = () => Response.json({ places: [ogallala], town: ogallala })
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      asked.push(url.split('?')[0])
+      return url.includes('photon') ? photon(init) : backup()
+    })
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const silent = (init: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init.signal?.addEventListener('abort', () => reject(new Error('stopped')))
+    })
+
+  it('asks our API, and does not try Photon again', async () => {
+    expect(await places.searchPlaces('Ogallala', signal)).toEqual([ogallala])
+    expect(await places.nearestTown(41.1, -101.7, signal)).toEqual(ogallala)
+    expect(asked).toEqual(['https://photon.komoot.io/api/', '/api/places', '/api/town'])
+  })
+
+  it('waits three seconds for a silent Photon', async () => {
+    vi.useFakeTimers()
+    photon = silent
+    const found = places.searchPlaces('Ogallala', signal)
+    await vi.advanceTimersByTimeAsync(2900)
+    expect(asked).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(200)
+    expect(await found).toEqual([ogallala])
+  })
+
+  it('still trusts Photon after the driver typed on', async () => {
+    photon = silent
+    const typing = new AbortController()
+    const found = places.searchPlaces('Ogal', typing.signal)
+    typing.abort()
+    await expect(found).rejects.toThrow('stopped')
+    photon = async () => Response.json({ features: [town('Ogallala', 'Nebraska')] })
+    await places.searchPlaces('Ogallala', signal)
+    expect(asked.every((url) => url.includes('photon'))).toBe(true)
+  })
+
+  it('reports an error when the backup is down too', async () => {
+    backup = () => new Response('', { status: 503 })
+    await expect(places.searchPlaces('Ogallala', signal)).rejects.toThrow('503')
+    await expect(places.nearestTown(41.1, -101.7, signal)).rejects.toThrow('503')
+  })
 })

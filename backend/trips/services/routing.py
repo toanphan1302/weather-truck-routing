@@ -7,10 +7,10 @@ from datetime import UTC, datetime, timedelta
 from functools import cached_property
 
 import httpx
-from django.conf import settings
 
 from ..geo import METERS_PER_MILE, LatLon, distance_mi, interpolate
-from .errors import NoRouteError, ServiceError, ServiceSetupError
+from .errors import NoRouteError, ServiceError
+from .tomtom import BAD_ANSWER, tomtom_get
 
 EMPTY_TRUCK_LB = 35_000
 KG_PER_LB = 0.45359237
@@ -24,8 +24,6 @@ TOMTOM_TIMEOUT_S = 10
 VALHALLA_TIMEOUT_S = 15
 # Valhalla codes for "no truck route": separate road networks, no road near a place, no path.
 VALHALLA_NO_ROUTE = (170, 171, 442)
-# What reading an answer raises when the answer does not have the expected shape.
-BAD_ANSWER = (ValueError, KeyError, IndexError, TypeError, AttributeError)
 
 
 @dataclass(frozen=True)
@@ -101,10 +99,7 @@ def tomtom_routes(
     load_lb: float,
     via: str | None = None,
 ) -> list[Route]:
-    if not settings.TOMTOM_API_KEY:
-        raise ServiceSetupError("TomTom: no key is set")
     params = {
-        "key": settings.TOMTOM_API_KEY,
         "travelMode": "truck",
         "traffic": "true",
         # TomTom gives no alternatives when a via point is set.
@@ -121,18 +116,11 @@ def tomtom_routes(
         params["departAt"] = departure.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     places = ":".join(f"{lat:.5f},{lon:.5f}" for lat, lon in stops)
 
-    # The request URL holds the key, so httpx error text must never reach a log or a user.
-    try:
-        url = TOMTOM_URL.format(places=places)
-        response = client.get(url, params=params, timeout=TOMTOM_TIMEOUT_S)
-    except httpx.HTTPError as error:
-        raise ServiceError(f"TomTom: {type(error).__name__}") from None
+    response = tomtom_get(client, TOMTOM_URL.format(places=places), params, TOMTOM_TIMEOUT_S)
     if response.status_code == 400 and any(
         code in response.text for code in ("NO_ROUTE_FOUND", "MAP_MATCHING_FAILURE")
     ):
         raise NoRouteError
-    if response.status_code in (401, 403):
-        raise ServiceSetupError(f"TomTom: HTTP {response.status_code}, so it refused the key")
     if response.status_code != 200:
         raise ServiceError(f"TomTom: HTTP {response.status_code}")
     try:

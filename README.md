@@ -91,10 +91,11 @@ If fewer than three remain even then, the app shows those and says why: no other
 ## Limits to know about
 
 - **Open-Meteo's free service counts every place** and allows 600 a minute, 5,000 an hour and 10,000 a day. Most trips use up to about 200 places for their checkpoints and 150 for their heatmap. The longest trips need more for their checkpoints. Forecasts are kept for an hour to save calls, in the memory of each server instance. Past the limit, weather shows as Unknown with a button to check again.
-- **The API is public and has no rate limit of its own.** A script could use up the TomTom and Open-Meteo quotas for the day. The app checks and limits the size of every request, but a real launch needs a rate limit in front of it, such as a Vercel Firewall rule.
+- **The API is public and has no rate limit of its own.** A script could use up the TomTom and Open-Meteo quotas. The app checks and limits the size of every request, but a real launch needs a rate limit in front of it, such as a Vercel Firewall rule.
 - **Checkpoints share forecast points**, which are 7 miles apart on most trips and up to 28 miles apart on long ones. So neighbours at a 10-mile interval can show the same weather. The page says how far apart the points are.
 - **Very long trips use a wider forecast grid** to stay within that budget, so their heatmaps have less detail.
 - **The backup routing service** is a public Valhalla server. It does not cover trips over about 930 miles, and its times do not include traffic.
+- **The backup place search** starts when Photon has not answered for 3 seconds, and stays on until the page is loaded again. The browser asks `/api/places` or `/api/town`, and the server asks TomTom. The free TomTom key covers [20,000 address searches a month](https://docs.tomtom.com/pricing). It finds towns and addresses, but not businesses, and needs a whole word.
 - **Forecasts can be wrong.** Check road conditions before driving.
 
 ## Deploy to Vercel
@@ -110,4 +111,4 @@ A custom domain also needs `DJANGO_ALLOWED_HOSTS`, for example `routes.example.c
 
 ## Data sources
 
-Routes by [TomTom](https://www.tomtom.com/) and [Valhalla](https://valhalla.github.io/valhalla/). Weather by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Map by [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://www.openmaptiles.org/), with data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search by [Photon](https://photon.komoot.io/). City names by [GeoNames](https://www.geonames.org/) (CC BY 4.0).
+Routes by [TomTom](https://www.tomtom.com/) and [Valhalla](https://valhalla.github.io/valhalla/). Weather by [Open-Meteo](https://open-meteo.com/) (CC BY 4.0). Map by [OpenFreeMap](https://openfreemap.org/) and [OpenMapTiles](https://www.openmaptiles.org/), with data from [OpenStreetMap](https://www.openstreetmap.org/copyright). Address search by [Photon](https://photon.komoot.io/), with TomTom as the backup. City names by [GeoNames](https://www.geonames.org/) (CC BY 4.0).

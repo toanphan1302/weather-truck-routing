@@ -1,6 +1,6 @@
-"""The two API calls: plan a trip, then load its heatmap.
+"""The API calls: plan a trip, load its heatmap, and find places when Photon is down.
 
-Both only read data, so they are GET requests. That lets the browser and the hosting CDN keep a
+They only read data, so they are GET requests. That lets the browser and the hosting CDN keep a
 good answer for a few minutes, which saves calls to the weather and routing services.
 """
 
@@ -19,6 +19,7 @@ from django.views.decorators.http import require_GET
 from .geo import LatLon, distance_mi
 from .planner import MAX_CORRIDOR_CELLS, TripRequest, heatmap, plan_trip
 from .services.errors import NoRouteError, ServiceError
+from .services.places import nearest_town, search_places
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ US_ZONES = {
 # The driver picks one of these. The app reads and shows every time in it.
 TIME_ZONES = ("America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles")
 MAX_LOAD_LB = 80_000
+MAX_PLACE_LENGTH = 200
 INTERVALS_MI = (10, 25, 50)
 MAX_DAYS_AHEAD = 7
 CACHE_SECONDS = 600
@@ -124,6 +126,21 @@ def heatmap_view(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
         raise InputError("departure", "The departure time is outside the forecast.")
     data = heatmap(client, [_cell(cell) for cell in cells], departure, _load(query))
     return data, data["missing_cells"] == 0
+
+
+@api_view
+def places(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
+    text = query.get("text", "").strip()
+    if not 0 < len(text) <= MAX_PLACE_LENGTH:
+        raise InputError("text", "Enter a town or an address.")
+    return {"places": search_places(client, text)}, True
+
+
+@api_view
+def town(client: httpx.Client, query: QueryDict) -> tuple[dict, bool]:
+    message = "Choose a point in or near the 48 contiguous US states."
+    point = _coordinates(query.get("at", ""), LAT_RANGE, LON_RANGE, "at", message)
+    return {"town": nearest_town(client, point)}, True
 
 
 def _number(value: object, field: str, message: str) -> float:

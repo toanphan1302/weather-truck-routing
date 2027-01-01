@@ -151,7 +151,8 @@ export function App() {
           />
         )}
         <footer className="small">
-          Addresses by <a href="https://photon.komoot.io/">Photon</a>, map by{' '}
+          Addresses by <a href="https://photon.komoot.io/">Photon</a> and{' '}
+          <a href="https://www.tomtom.com/">TomTom</a>, map by{' '}
           <a href="https://openfreemap.org/">OpenFreeMap</a>, city names by{' '}
           <a href="https://www.geonames.org/">GeoNames</a>, weather by{' '}
           <a href="https://open-meteo.com/">Open-Meteo</a>. A forecast can be wrong: check road

@@ -66,6 +66,10 @@ class FakeWorld:
             200,
             json={"routes": [tomtom_route(line(stops[0], stops[-1], bend=b)) for b in (0, 1, 2)]},
         )
+        # (path, query) -> an answer for a place search
+        self.places: Callable[[str, httpx.QueryParams], httpx.Response] = lambda path, query: (
+            httpx.Response(200, json={"results": [], "addresses": []})
+        )
         self.valhalla = lambda: httpx.Response(503, json={})
         # (place, epoch seconds) -> changes to calm weather, or None when there is no data
         self.weather: Callable[[LatLon, int], dict | None] = lambda place, time: {}
@@ -80,6 +84,8 @@ class FakeWorld:
 
     def _answer(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request)
+        if "tomtom" in request.url.host and "/search/" in request.url.path:
+            return self.places(request.url.raw_path.decode(), request.url.params)
         if "tomtom" in request.url.host:
             text = request.url.path.split("/calculateRoute/")[1].removesuffix("/json")
             return self.tomtom([tuple(map(float, stop.split(","))) for stop in text.split(":")])

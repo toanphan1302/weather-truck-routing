@@ -1,4 +1,7 @@
-/** Address search with Photon, a free service built on OpenStreetMap. */
+/**
+ * Address search with Photon, a free service built on OpenStreetMap.
+ * When it does not answer, our own API asks TomTom instead.
+ */
 
 import { withTimeout } from './abort'
 import { CITIES } from './cities'
@@ -11,7 +14,10 @@ const TOWN_RADIUS_KM = 50
 const US_BOX = '-125.5,24,-66,50'
 /** About 15 miles: closer than this, two results with one city name are the same city. */
 const SAME_CITY_DEG = 0.2
-const SEARCH_TIMEOUT_MS = 5000
+/** Short, because the backup is ready. */
+const PHOTON_TIMEOUT_MS = 3000
+/** Longer than the server's own limit for two calls to TomTom. */
+const BACKUP_TIMEOUT_MS = 12_000
 
 export const NO_PLACE = 'No US place found. Check the spelling or add the state.'
 export const NO_SEARCH =
@@ -43,6 +49,38 @@ interface PhotonFeature {
   }
 }
 
+/** Remembered until the page is loaded again, so the driver waits for it only once. */
+let photonIsDown = false
+
+/** What Photon finds, or the answer of our own API when Photon does not respond. */
+async function askPhoton<T>(
+  url: string,
+  query: URLSearchParams,
+  signal: AbortSignal,
+  read: (features: PhotonFeature[]) => T,
+  backup: () => Promise<T>,
+): Promise<T> {
+  if (photonIsDown) return backup()
+  try {
+    const response = await fetch(`${url}?${query}`, {
+      signal: withTimeout(signal, PHOTON_TIMEOUT_MS),
+    })
+    if (!response.ok) throw new Error(`Photon answered ${response.status}`)
+    const body: { features: PhotonFeature[] } = await response.json()
+    return read(body.features)
+  } catch (error) {
+    if (signal.aborted) throw error // the driver typed on, which says nothing about Photon
+    photonIsDown = true
+    return backup()
+  }
+}
+
+async function askBackup<T>(path: string, signal: AbortSignal): Promise<T> {
+  const response = await fetch(path, { signal: withTimeout(signal, BACKUP_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`Backup search answered ${response.status}`)
+  return response.json()
+}
+
 export async function searchPlaces(text: string, signal: AbortSignal): Promise<Place[]> {
   const typed = parseCoordinates(text)
   if (typed) return [typed]
@@ -50,12 +88,10 @@ export async function searchPlaces(text: string, signal: AbortSignal): Promise<P
   // Creeks and hills share their names with towns, and no truck goes there.
   query.append('osm_tag', '!waterway')
   query.append('osm_tag', '!natural')
-  const response = await fetch(`${PHOTON_URL}?${query}`, {
-    signal: withTimeout(signal, SEARCH_TIMEOUT_MS),
+  return askPhoton(PHOTON_URL, query, signal, toPlaces, async () => {
+    const path = `/api/places?${new URLSearchParams({ text })}`
+    return (await askBackup<{ places: Place[] }>(path, signal)).places
   })
-  if (!response.ok) throw new Error(`Address search answered ${response.status}`)
-  const body: { features: PhotonFeature[] } = await response.json()
-  return toPlaces(body.features)
 }
 
 /** The closest US town to a point on the map, or null when there is none around. */
@@ -72,12 +108,11 @@ export async function nearestTown(
     radius: String(TOWN_RADIUS_KM),
     limit: '10', // near a border the first ones can be in another country
   })
-  const response = await fetch(`${NEAREST_URL}?${query}`, {
-    signal: withTimeout(signal, SEARCH_TIMEOUT_MS),
+  const closest = (features: PhotonFeature[]) => toPlaces(features)[0] ?? null
+  return askPhoton(NEAREST_URL, query, signal, closest, async () => {
+    const path = `/api/town?${new URLSearchParams({ at: `${lat.toFixed(4)},${lon.toFixed(4)}` })}`
+    return (await askBackup<{ town: Place | null }>(path, signal)).town
   })
-  if (!response.ok) throw new Error(`Town search answered ${response.status}`)
-  const body: { features: PhotonFeature[] } = await response.json()
-  return toPlaces(body.features)[0] ?? null
 }
 
 /**
