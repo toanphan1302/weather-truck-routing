@@ -17,16 +17,21 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { withTimeout } from './abort'
 import type { Checkpoint, Heat, LonLat, Plan } from './api'
+import { CITIES } from './cities'
 import { checkpointNotes, describeWeather, formatDayTime, formatTime, placeName } from './format'
 import { HeatRenderer } from './heatRenderer'
+import type { End } from './places'
 import { type Layer, LEVEL_COLOR, LEVEL_LABEL, routeLetter } from './risk'
 import { stretches, truckTracker } from './timeline'
+import type { Place } from './trip'
 
 setWorkerUrl(workerUrl)
 
 const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron'
 const STYLE_TIMEOUT_MS = 6000
 const US_BOUNDS: [number, number, number, number] = [-125, 24.5, -66.5, 49.5]
+/** A click this close to a city dot means that city. Wide enough for a finger. */
+const CITY_REACH_PX = 16
 const CREDITS = [
   '<a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather by Open-Meteo</a>',
   '<a href="https://www.tomtom.com/" target="_blank" rel="noreferrer">Routes by TomTom</a>',
@@ -53,6 +58,13 @@ interface Truck {
   at: (time: number) => LonLat
 }
 
+/** Where the driver clicked, with the city when it was on a city dot. */
+export interface MapPoint {
+  city: Place | null
+  lat: number
+  lon: number
+}
+
 export class TripMap {
   private plan: Plan | null = null
   private heat: Heat | null = null
@@ -60,6 +72,16 @@ export class TripMap {
   private trucks: Truck[] = []
   private destination: Marker | null = null
   private popup: Popup | null = null
+  /** The driver is choosing From and To, so a click does not open a route. */
+  private choosing = false
+  private pins: Marker[] = []
+  private readonly cityName = new Popup({
+    closeButton: false,
+    closeOnClick: false,
+    focusAfterOpen: false,
+    offset: 10,
+    className: 'city-name',
+  })
   private layer: Layer = 'risk'
   private hour = 0
   /** True when the street map is down and the background is empty. */
@@ -67,7 +89,12 @@ export class TripMap {
   private readonly map: MapLibreMap
   private readonly firstLabel: string | undefined
 
-  private constructor(map: MapLibreMap, isPlain: boolean, onSelect: (routeId: string) => void) {
+  private constructor(
+    map: MapLibreMap,
+    isPlain: boolean,
+    onSelect: (routeId: string) => void,
+    onPoint: (point: MapPoint) => void,
+  ) {
     this.map = map
     this.isPlain = isPlain
     this.firstLabel = map.getStyle().layers.find((layer) => layer.type === 'symbol')?.id
@@ -76,16 +103,30 @@ export class TripMap {
       if (id.startsWith('label_country')) map.setLayoutProperty(id, 'visibility', 'none')
     }
     this.addRouteLayers()
+    this.addCityLayer()
     const setCursor = (cursor: string) => {
       map.getCanvas().style.cursor = cursor
     }
     for (const layer of ['checkpoints', 'route-lines']) {
-      map.on('mouseenter', layer, () => setCursor('pointer'))
-      map.on('mouseleave', layer, () => setCursor(''))
+      map.on('mouseenter', layer, () => !this.choosing && setCursor('pointer'))
+      map.on('mouseleave', layer, () => !this.choosing && setCursor(''))
     }
+    map.on('mousemove', ({ point }) => {
+      if (!this.choosing) return
+      const city = this.cityAt(point)
+      setCursor(city ? 'pointer' : 'crosshair')
+      if (city) this.cityName.setLngLat(city).setText(city.name).addTo(map)
+      else this.cityName.remove()
+    })
+    map.on('mouseout', () => this.cityName.remove())
     // The map does not copy the canvas while the heatmap is out of view, so copy it again after.
     map.on('moveend', () => this.showCanvas())
     map.on('click', (event) => {
+      if (this.choosing) {
+        const { lat, lng } = event.lngLat.wrap()
+        onPoint({ city: this.cityAt(event.point), lat, lon: lng })
+        return
+      }
       const [hit] = map.queryRenderedFeatures(event.point, {
         layers: ['checkpoints', 'route-lines'],
       })
@@ -102,6 +143,7 @@ export class TripMap {
     container: HTMLElement,
     signal: AbortSignal,
     onSelect: (routeId: string) => void,
+    onPoint: (point: MapPoint) => void,
   ): Promise<TripMap | null> {
     const style: StyleSpecification | null = await fetch(STYLE_URL, {
       signal: withTimeout(signal, STYLE_TIMEOUT_MS),
@@ -131,7 +173,113 @@ export class TripMap {
     }
     if (signal.aborted) return null
     if (!ready) throw new Error('The map style did not load')
-    return new TripMap(map, isPlain, onSelect)
+    return new TripMap(map, isPlain, onSelect, onPoint)
+  }
+
+  private addCityLayer() {
+    this.map.addSource('cities', {
+      type: 'geojson',
+      data: {
+        type: 'FeatureCollection',
+        features: CITIES.map(({ lat, lon }) => ({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Point', coordinates: [lon, lat] },
+        })),
+      },
+    })
+    this.map.addLayer({
+      id: 'cities',
+      type: 'circle',
+      source: 'cities',
+      layout: { visibility: 'none' },
+      paint: {
+        'circle-radius': 5,
+        'circle-color': '#00694e',
+        'circle-stroke-color': '#fff',
+        'circle-stroke-width': 2,
+      },
+    })
+  }
+
+  /** The closest city dot under the pointer. */
+  private cityAt(point: { x: number; y: number }): Place | null {
+    let closest: Place | null = null
+    let reach = CITY_REACH_PX
+    for (const city of CITIES) {
+      const { x, y } = this.map.project(city)
+      const distance = Math.hypot(x - point.x, y - point.y)
+      if (distance <= reach) {
+        closest = city
+        reach = distance
+      }
+    }
+    return closest
+  }
+
+  /** Show the city dots and the two chosen places, or go back to the routes. */
+  setChoosing(choosing: boolean) {
+    if (choosing === this.choosing) return
+    this.choosing = choosing
+    this.popup?.remove()
+    this.cityName.remove()
+    this.map.setLayoutProperty('cities', 'visibility', choosing ? 'visible' : 'none')
+    for (const layer of ['checkpoints', 'arrival-times']) {
+      this.map.setLayoutProperty(layer, 'visibility', choosing ? 'none' : 'visible')
+    }
+    this.map.getContainer().classList.toggle('choosing', choosing)
+    this.map.getCanvas().style.cursor = choosing ? 'crosshair' : ''
+    if (!this.plan) return
+    // The next place can be anywhere in the country.
+    if (choosing) this.map.fitBounds(US_BOUNDS, { padding: 16 })
+    else this.fitPlan(this.plan)
+  }
+
+  setEnds(origin: Place | null, destination: Place | null) {
+    for (const pin of this.pins) pin.remove()
+    this.pins = []
+    this.popup?.remove()
+    const add = (label: string, place: Place | null) => {
+      if (!place) return
+      const element = document.createElement('div')
+      element.className = 'end-pin'
+      const name = document.createElement('strong')
+      name.textContent = place.name.split(',')[0] // the form shows the state too
+      element.append(label, name)
+      this.pins.push(new Marker({ element, anchor: 'bottom' }).setLngLat(place).addTo(this.map))
+    }
+    add('From', origin)
+    add('To', destination)
+  }
+
+  /** Ask whether the trip starts or ends at this place. */
+  askEnd(place: Place, onAnswer: (end: End) => void) {
+    const card = document.createElement('div')
+    card.className = 'card'
+    const name = document.createElement('strong')
+    name.textContent = place.name
+    card.append(name)
+    const choices = [
+      ['Start here', 'origin'],
+      ['Go here', 'destination'],
+    ] as const
+    for (const [label, end] of choices) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'plain'
+      button.textContent = label
+      button.addEventListener('click', () => {
+        this.popup?.remove()
+        onAnswer(end)
+      })
+      card.append(button)
+    }
+    this.cityName.remove()
+    this.popup?.remove()
+    this.popup = new Popup({ offset: 10, maxWidth: '260px' })
+      .setLngLat(place)
+      .setDOMContent(card)
+      .addTo(this.map)
   }
 
   private addRouteLayers() {
@@ -195,6 +343,10 @@ export class TripMap {
       'route-edges',
     )
 
+    this.fitPlan(plan)
+  }
+
+  private fitPlan(plan: Plan) {
     const bounds = new LngLatBounds()
     for (const route of plan.routes)
       for (const { line } of route.checkpoints) for (const point of line) bounds.extend(point)

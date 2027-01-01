@@ -2,11 +2,12 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, type Checkpoint, fetchHeat, fetchPlan, type Heat, type Plan } from './api'
 import { LayerPicker } from './LayerPicker'
 import { MapBoundary } from './MapBoundary'
+import type { End, Ends } from './places'
 import { Results } from './Results'
 import type { Layer } from './risk'
 import { TimeSlider } from './TimeSlider'
 import { TripForm } from './TripForm'
-import { localTime, type Trip, tripFromQuery, tripToQuery } from './trip'
+import { localTime, type Place, type Trip, tripFromQuery, tripToQuery } from './trip'
 
 // The map library is large. The form can be used while it loads.
 const MapView = lazy(() => import('./MapView'))
@@ -21,6 +22,9 @@ export function App() {
   const [error, setError] = useState<ApiError | null>(null)
   const [heat, setHeat] = useState<Heat | null>(null)
   const [heatProblem, setHeatProblem] = useState<string | null>(null)
+  const [ends, setEnds] = useState<Ends | null>(null)
+  const [picked, setPicked] = useState<{ end: End; place: Place } | null>(null)
+  const [changing, setChanging] = useState(false) // new places, while routes are shown
   const [layer, setLayer] = useState<Layer>('risk')
   const [hour, setHour] = useState(0)
   const lastTrip = useRef<Trip | null>(null)
@@ -64,6 +68,7 @@ export function App() {
         setStale(false)
         setSelectedId(found.recommended_id ?? found.routes[0].id)
         setOpened(null)
+        setChanging(false)
         setHour(0)
         setBusy(false)
         loadHeat(found)
@@ -92,7 +97,9 @@ export function App() {
     (field: string) => setError((current) => (current?.field === field ? null : current)),
     [],
   )
+  const pick = useCallback((end: End, place: Place) => setPicked({ end, place }), [])
   const openCheckpoint = useCallback((checkpoint: Checkpoint) => {
+    setChanging(false)
     setOpened({ checkpoint })
     // On a phone the map is above the list, out of view.
     stage.current?.scrollIntoView({ block: 'nearest' })
@@ -106,8 +113,10 @@ export function App() {
           initial={sharedTrip}
           busy={busy}
           error={error}
+          picked={picked}
           onSubmit={compare}
           onEdit={clearError}
+          onEnds={setEnds}
         />
         {/* Always on the page, because screen readers only announce a change in a known region. */}
         <p className="visually-hidden" role="status">
@@ -160,11 +169,22 @@ export function App() {
                 layer={layer}
                 hour={hour}
                 opened={opened}
+                ends={ends}
+                choosing={!plan || changing}
+                busy={busy}
                 onSelect={setSelectedId}
+                onPick={pick}
               />
             </Suspense>
           </MapBoundary>
-          {plan && <LayerPicker layer={layer} loading={!heat && !heatProblem} onLayer={setLayer} />}
+          {plan && !changing && (
+            <LayerPicker layer={layer} loading={!heat && !heatProblem} onLayer={setLayer} />
+          )}
+          {plan && (
+            <button type="button" className="map-switch" onClick={() => setChanging(!changing)}>
+              {changing ? 'Back to the routes' : 'Change places on the map'}
+            </button>
+          )}
         </div>
         {plan && selectedId && (
           <>

@@ -1,15 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CITIES } from './cities'
-import { matchCities, mergePlaces, NO_PLACE, NO_SEARCH, searchPlaces } from './places'
+import {
+  matchCities,
+  mergePlaces,
+  NO_PLACE,
+  NO_SEARCH,
+  type PlaceValue,
+  searchPlaces,
+} from './places'
 import type { Place } from './trip'
 
 const TYPING_PAUSE_MS = 250
-
-/** What the field shows, and the place it stands for once that is known. */
-export interface PlaceValue {
-  text: string
-  place: Place | null
-}
 
 interface Props {
   name: string

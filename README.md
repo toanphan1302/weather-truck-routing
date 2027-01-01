@@ -68,6 +68,7 @@ The recommendation follows the brief's order: fewest Severe miles, then fewest H
 - **A route with more than 10% Unknown miles ranks below the others and is never recommended**, because Unknown miles would count as zero Severe miles. With 10% or less, the brief's order decides and the app names the Unknown miles.
 - **ETAs are driving time only**, without rest stops or fuel.
 - **Load weight means cargo.** TomTom gets the total weight, using 35,000 lb for the empty truck.
+- **A trip can start and end at any US place.** Type a town or an address, or click the map, which takes the nearest town. The dots and the first choices in the list are 54 major freight cities, chosen by hand.
 - **Hourly rain and snow belong to a whole hour, wind to a moment.** Between two hours the app blends the wind and holds the rain and snow. Checkpoints and heatmap both do this. The heatmap's Risk layer covers a whole hour, so it uses the wind in the middle of that hour. Close to a limit it can differ from a checkpoint, which uses the wind at the exact ETA.
 - **Every time is in one US time zone**, on the whole trip. It is Central, unless the driver chooses Eastern, Mountain or Pacific in the form. The departure starts as the next full hour, and an empty departure means the same.
 - **Checkpoint colours do not change with the slider.** They show the risk when the truck arrives. The heatmap shows the weather at the slider's hour.

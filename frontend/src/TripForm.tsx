@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
-import { PlaceInput, type PlaceValue } from './PlaceInput'
-import { findPlace, NO_PLACE, NO_SEARCH } from './places'
+import { PlaceInput } from './PlaceInput'
+import { type End, type Ends, findPlace, NO_PLACE, NO_SEARCH, type PlaceValue } from './places'
 import {
   DEFAULT_INTERVAL_MI,
   DEFAULT_TIME_ZONE,
@@ -19,14 +19,18 @@ interface Props {
   busy: boolean
   /** A problem the API found, with the name of the field it belongs to. */
   error: { field: string | null; message: string } | null
+  /** A place chosen on the map. A new object fills its field again. */
+  picked: { end: End; place: Place } | null
   onSubmit: (trip: Trip) => void
   onEdit: (field: string) => void
+  /** The map shows what the two place fields hold. */
+  onEnds: (ends: Ends) => void
 }
 
 const FIELDS = ['origin', 'destination', 'departure', 'load_lb']
 
 export const TripForm = memo(function TripForm(props: Props) {
-  const { initial, busy, error, onSubmit, onEdit } = props
+  const { initial, busy, error, picked, onSubmit, onEdit, onEnds } = props
   const [origin, setOrigin] = useState(() => toValue(initial?.origin))
   const [destination, setDestination] = useState(() => toValue(initial?.destination))
   // Null until the driver sets a time: the field then follows the clock.
@@ -49,6 +53,15 @@ export const TripForm = memo(function TripForm(props: Props) {
   useEffect(() => {
     if (error?.field) focusFirst((field) => field === error.field)
   }, [error])
+
+  useEffect(() => onEnds({ origin, destination }), [origin, destination, onEnds])
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only a new choice fills a field
+  useEffect(() => {
+    if (!picked) return
+    const set = picked.end === 'origin' ? setOrigin : setDestination
+    edit(picked.end, set)(toValue(picked.place))
+  }, [picked])
 
   function fieldError(field: string) {
     return missing[field] ?? (error?.field === field ? error.message : undefined)
@@ -133,6 +146,8 @@ export const TripForm = memo(function TripForm(props: Props) {
     setMissing({})
     onSubmit(trip)
   }
+
+  const isEmpty = !origin.text && !destination.text && !load
 
   return (
     <form ref={form} className="trip-form" onSubmit={submit} noValidate>
@@ -226,13 +241,24 @@ export const TripForm = memo(function TripForm(props: Props) {
         <button type="submit" className="primary" aria-disabled={busy || searching}>
           {busy || searching ? 'Comparing routes…' : 'Compare routes'}
         </button>
-        <button type="button" className="plain" aria-disabled={busy} onClick={runExample}>
-          Try an example trip
-        </button>
+        {isEmpty ? (
+          <button type="button" className="plain" aria-disabled={busy} onClick={runExample}>
+            Try an example trip
+          </button>
+        ) : (
+          <button type="button" className="plain" onClick={startOver}>
+            Start over
+          </button>
+        )}
       </div>
     </form>
   )
 })
+
+/** Open the page without the trip in its link. A normal refresh would load that trip again. */
+function startOver() {
+  window.location.assign(window.location.pathname)
+}
 
 function toValue(place?: Place): PlaceValue {
   return { text: place?.name ?? '', place: place ?? null }

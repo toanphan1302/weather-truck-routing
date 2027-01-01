@@ -88,7 +88,15 @@ it.each([
   vi.useFakeTimers()
   vi.setSystemTime('2027-01-02T15:20:00Z')
   const html = renderToStaticMarkup(
-    <TripForm initial={initial} busy={false} error={null} onSubmit={ignore} onEdit={ignore} />,
+    <TripForm
+      initial={initial}
+      busy={false}
+      error={null}
+      picked={null}
+      onSubmit={ignore}
+      onEdit={ignore}
+      onEnds={ignore}
+    />,
   )
   vi.useRealTimers()
   expect(html).toContain(`value="${expected}"`)
@@ -97,7 +105,15 @@ it.each([
 it('fills the form from a shared link and shows an error at its field', () => {
   const error = { field: 'departure', message: 'This time has passed.' }
   const html = renderToStaticMarkup(
-    <TripForm initial={trip} busy={false} error={error} onSubmit={ignore} onEdit={ignore} />,
+    <TripForm
+      initial={trip}
+      busy={false}
+      error={error}
+      picked={null}
+      onSubmit={ignore}
+      onEdit={ignore}
+      onEnds={ignore}
+    />,
   )
   expect(html).toContain('value="Denver, Colorado"')
   expect(html).toContain('value="2027-01-02T08:00"')

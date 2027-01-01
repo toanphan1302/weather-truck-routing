@@ -646,6 +646,82 @@ footer {
   box-shadow: 0 0 0 2px #fff;
 }
 
+/* While the driver chooses places, these would cover the two pins. */
+.choosing .truck,
+.choosing .destination,
+.map:not(.choosing) .end-pin {
+  display: none;
+}
+
+.end-pin {
+  font-family: "Overpass Variable", "Highway Gothic", Arial, sans-serif;
+  padding: 5px 9px 2px;
+  border: 2px solid #fff;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #fff;
+  background: var(--sign);
+  text-align: center;
+  pointer-events: none;
+}
+
+.end-pin strong {
+  display: block;
+  overflow: hidden;
+  max-width: 150px;
+  font-size: 0.9375rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-hint {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  max-width: min(340px, calc(100% - 72px));
+  padding: 10px 14px 8px;
+  border-radius: 4px;
+  font-size: 0.9375rem;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--line);
+}
+
+.map-switch {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  min-height: 40px;
+  padding: 3px 14px 0;
+  border: 1px solid #8b979d;
+  border-radius: 4px;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  background: #fff;
+}
+
+.map-switch:hover {
+  background: var(--field);
+}
+
+/* On a narrow map the credits need the whole bottom edge. */
+@media (max-width: 1250px) {
+  .map-switch {
+    bottom: 64px;
+  }
+}
+
+/* The name of a city must not come between the pointer and the map. */
+.map-area .city-name {
+  pointer-events: none;
+}
+
+.map-area .city-name .maplibregl-popup-content {
+  padding: 6px 10px 4px;
+  font-weight: 650;
+}
+
 .map-area .maplibregl-popup-content {
   padding: 14px 16px 10px;
   font:
@@ -663,6 +739,11 @@ footer {
 
 .map-area .maplibregl-popup {
   z-index: 3;
+}
+
+.card .plain {
+  min-height: 40px;
+  margin-right: 20px;
 }
 
 .card strong {
@@ -861,6 +942,24 @@ footer {
   /* Without a trip the form matters more than an empty map. */
   .app:not(.has-plan) .stage {
     order: 2;
+  }
+
+  .app:not(.has-plan) .map-area {
+    height: 60vh;
+  }
+
+  /* Above the map, where it covers no cities. */
+  .map-hint {
+    top: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .map-area .map.choosing {
+    top: 66px;
   }
 
   .has-plan .stage {

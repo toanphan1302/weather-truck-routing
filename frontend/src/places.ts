@@ -5,6 +5,8 @@ import { CITIES } from './cities'
 import type { Place } from './trip'
 
 const PHOTON_URL = 'https://photon.komoot.io/api/'
+const NEAREST_URL = 'https://photon.komoot.io/reverse'
+const TOWN_RADIUS_KM = 50
 /** Close to the limits in backend/trips/views.py, which checks every place again. */
 const US_BOX = '-125.5,24,-66,50'
 /** About 15 miles: closer than this, two results with one city name are the same city. */
@@ -14,6 +16,18 @@ const SEARCH_TIMEOUT_MS = 5000
 export const NO_PLACE = 'No US place found. Check the spelling or add the state.'
 export const NO_SEARCH =
   'Address search is not answering. Choose a city from the list or type coordinates: 41.88, -87.62'
+
+export const NO_TOWN = 'No US town within 30 miles of that point. Choose another one.'
+export const NO_LOOKUP = 'Town search is not answering. Choose one of the city dots.'
+
+/** What a place field shows, and the place it stands for once that is known. */
+export interface PlaceValue {
+  text: string
+  place: Place | null
+}
+
+export type End = 'origin' | 'destination'
+export type Ends = Record<End, PlaceValue>
 
 interface PhotonFeature {
   geometry: { coordinates: [number, number] }
@@ -42,6 +56,39 @@ export async function searchPlaces(text: string, signal: AbortSignal): Promise<P
   if (!response.ok) throw new Error(`Address search answered ${response.status}`)
   const body: { features: PhotonFeature[] } = await response.json()
   return toPlaces(body.features)
+}
+
+/** The closest US town to a point on the map, or null when there is none around. */
+export async function nearestTown(
+  lat: number,
+  lon: number,
+  signal: AbortSignal,
+): Promise<Place | null> {
+  const query = new URLSearchParams({
+    lat: lat.toFixed(4),
+    lon: lon.toFixed(4),
+    lang: 'en',
+    layer: 'city',
+    radius: String(TOWN_RADIUS_KM),
+    limit: '10', // near a border the first ones can be in another country
+  })
+  const response = await fetch(`${NEAREST_URL}?${query}`, {
+    signal: withTimeout(signal, SEARCH_TIMEOUT_MS),
+  })
+  if (!response.ok) throw new Error(`Town search answered ${response.status}`)
+  const body: { features: PhotonFeature[] } = await response.json()
+  return toPlaces(body.features)[0] ?? null
+}
+
+/**
+ * The field a place chosen on the map belongs to: From first, then To.
+ * Null when the driver must say which: both are filled, or this place is already in the other one.
+ */
+export function emptyEnd(ends: Ends, place: Place): End | null {
+  const isEmpty = (end: End) => !ends[end].text.trim()
+  if (isEmpty('origin')) return ends.destination.text === place.name ? null : 'origin'
+  if (isEmpty('destination')) return ends.origin.text === place.name ? null : 'destination'
+  return null
 }
 
 /**
